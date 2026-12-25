@@ -27,7 +27,6 @@ import (
 	"github.com/0uiYu/api-project/relay/channel/mistral"
 	"github.com/0uiYu/api-project/relay/channel/mokaai"
 	"github.com/0uiYu/api-project/relay/channel/moonshot"
-	"github.com/0uiYu/api-project/relay/channel/newapi"
 	"github.com/0uiYu/api-project/relay/channel/ollama"
 	"github.com/0uiYu/api-project/relay/channel/openai"
 	"github.com/0uiYu/api-project/relay/channel/palm"
@@ -121,8 +120,6 @@ func GetAdaptor(apiType int) channel.Adaptor {
 		return &advancedcustom.Adaptor{}
 	case constant.APITypeSub2API:
 		return &sub2api.Adaptor{}
-	case constant.APITypeNewAPI:
-		return &newapi.Adaptor{}
 	}
 	return nil
 }

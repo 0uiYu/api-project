@@ -1,7 +1,7 @@
 # 前端 UI / UX / 组件架构审计
 
 扫描日期：2026-10-06  
-扫描根目录：`D:\doing\new-api\web\src`  
+扫描根目录：`D:\doing\yuanone\web\src`  
 事实来源：布局组件、`styles/theme.css`、`styles/theme-presets.css`、`components/ui`、`components/data-table`，以及各功能页的入口文件。  
 导入次数来自对 `web/src` 下 1187 个非测试 TypeScript 文件的静态统计。
 
@@ -90,7 +90,7 @@
 从左到右：
 
 1. `SidebarTrigger`，8×8
-2. `SystemBrand`：Logo、`status.system_name`，否则字面量 `New API`
+2. `SystemBrand`：Logo、`status.system_name`，否则字面量 `YuanOne`
 3. `SystemUpdateAction`，版本号
 4. 右侧：`TopNav`（`hidden lg:block`）、`Search`、`NotificationPopover`、`LanguageSwitcher`、`ConfigDrawer`、`ProfileDropdown`
 
@@ -167,7 +167,7 @@ Header 里没有 GitHub 链接。文档在顶栏导航里，由 `use-top-nav-lin
 
 - `light`、`dark`、`system`
 - 默认 `system`
-- 存在 localStorage 键 `newapi:theme:v1:mode`
+- 存在 localStorage 键 `yuanone:theme:v1:mode`
 - 跟随 `prefers-color-scheme`
 
 `ConfigDrawer` 还能改：
@@ -180,7 +180,7 @@ Header 里没有 GitHub 链接。文档在顶栏导航里，由 `use-top-nav-lin
 - 内容布局：full / centered
 - 文字方向
 
-这些偏好键都在 `lib/theme-storage.ts`，前缀 `newapi:theme:v1:`。重置会同时恢复方向、主题、布局和自定义。
+这些偏好键都在 `lib/theme-storage.ts`，前缀 `yuanone:theme:v1:`。重置会同时恢复方向、主题、布局和自定义。
 
 没有从系统设置里改「全站 CSS 主色」的前端入口。运营者改的是站点名、Logo、页脚 HTML。强调色是每个浏览器自己的主题偏好。
 
@@ -529,7 +529,7 @@ metadata 是 `ModelsTable` 加主要按钮。vendors 是 `VendorsTable`，主按
 - 内容 full 或 centered
 - 侧边栏 inset、sidebar、floating
 - 文字方向
-- 偏好存在 localStorage，键名 `newapi:theme:v1:*`
+- 偏好存在 localStorage，键名 `yuanone:theme:v1:*`
 - 语言切换，并写回用户资料
 - 命令菜单和搜索框，界面提示 ⌘K
 - 通知弹层
@@ -549,18 +549,18 @@ metadata 是 `ModelsTable` 加主要按钮。vendors 是 `VendorsTable`，主按
 | 来源 | 内容 |
 | --- | --- |
 | `GET /api/status` | `system_name`、`logo`、页脚 HTML、文档链接、关于、首页自定义内容、公告、协议开关 |
-| 系统设置站点页 | 写入上述选项的表单。默认表单值里系统名仍是 `New API` |
-| `lib/constants.ts` | `DEFAULT_SYSTEM_NAME = 'New API'`，`DEFAULT_LOGO = '/logo.png'` |
-| `index.html` | `<title>New API` 和描述 |
+| 系统设置站点页 | 写入上述选项的表单。默认表单值里系统名仍是 `YuanOne` |
+| `lib/constants.ts` | `DEFAULT_SYSTEM_NAME = 'YuanOne'`，`DEFAULT_LOGO = '/logo.png'` |
+| `index.html` | `<title>YuanOne` 和描述 |
 | `main.tsx` | 启动后用缓存的 `system_name` 改 `document.title`，用 logo 改 favicon |
-| `assets/logo.tsx` | SVG，`id="newapi-logo"`，`<title>New API</title>` |
+| `assets/logo.tsx` | SVG，`id="yuanone-logo"`，`<title>YuanOne</title>` |
 | `public/logo.png`、`public/favicon.ico` | 静态文件 |
-| Footer | 无自定义 HTML 时用系统名；演示站模式链到 `docs.newapi.pro` 等 |
+| Footer | 无自定义 HTML 时用系统名；演示站模式链到 `docs.yuanone.pro` 等 |
 | i18n | 键是英文句子。界面句子要改各语言文件的值 |
 | localStorage | 只存主题偏好，不存产品名 |
 | Cookie | 侧边栏和布局，不存品牌 |
 
-运营者已经能改名称、Logo、页脚、首页、关于和文档链接，不用改 React。改不了的是：HTML 初始标题、常量兜底、SVG 组件、演示站外链、i18n 里出现的 “New API” 句子、主题存储键前缀 `newapi:`。那些要改前端源码。
+运营者已经能改名称、Logo、页脚、首页、关于和文档链接，不用改 React。改不了的是：HTML 初始标题、常量兜底、SVG 组件、演示站外链、i18n 里出现的 “YuanOne” 句子、主题存储键前缀 `yuanone:`。那些要改前端源码。
 
 ## 12. 客观评分
 
@@ -573,7 +573,7 @@ metadata 是 `ModelsTable` 加主要按钮。vendors 是 `VendorsTable`，主按
 | Usability | 7 | 搜索、命令菜单、空状态、确认框、移动卡片都在。小屏没有主题按钮 |
 | Responsive | 7 | 768 抽屉、表格卡片、对话框 safe-area 都是实做。不是每个管理页都在手机上核对过 |
 | Maintainability | 8 | 改 token 和 DataTable 能波及全局，而且边界清楚 |
-| Brand identity | 4 | 运行时能换名和 Logo，源码兜底、文档站和存储键仍是 New API |
+| Brand identity | 4 | 运行时能换名和 Logo，源码兜底、文档站和存储键仍是 YuanOne |
 | Admin feeling | 6 | 渠道、用户、日志就是高密度管理表，这是任务需要。概览和试用已经不是旧后台 |
 | Modern SaaS feeling | 7 | 概览、价格广场、登录、Playground、主题系统都在现代产品范围内。默认蓝和营销渐变还不是「低饱和紫、无发光」 |
 

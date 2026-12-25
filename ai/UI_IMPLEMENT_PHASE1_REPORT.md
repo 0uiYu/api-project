@@ -42,7 +42,7 @@
 | `web/src/components/layout/components/app-header.tsx` | 增加 `showBrand`，默认 `true` | 是 | 只有已登录壳传入 `false`。公开 Header 仍可显示品牌 |
 | `web/src/components/layout/components/header.tsx` | 工具条：白底、底边、固定高度 | 是 | 高度仍是 3rem |
 | `web/src/components/layout/components/app-sidebar.tsx` | 非 drill-in 时在顶部放运行时品牌 | 是 | drill-in 仍用原来的 `SidebarViewHeader` |
-| `web/src/components/layout/components/system-brand.tsx` | Sidebar 品牌改为标记加名称；图标模式隐藏名称 | 是 | 名称仍来自 `status.system_name`，缺省仍是 `New API`。去掉未使用的 `defaultVersion`。版本展示留给 Header 里的 `SystemUpdateAction` |
+| `web/src/components/layout/components/system-brand.tsx` | Sidebar 品牌改为标记加名称；图标模式隐藏名称 | 是 | 名称仍来自 `status.system_name`，缺省仍是 `YuanOne`。去掉未使用的 `defaultVersion`。版本展示留给 Header 里的 `SystemUpdateAction` |
 | `web/src/components/layout/components/nav-group.tsx` | 分组标签改为小号、灰色、正常字距 | 是 | 菜单项、权限和动态菜单未改 |
 | `web/src/components/ui/sidebar.tsx` | 通高固定定位、内容面细边框和极轻阴影、选中项 2px 指示条 | 是 | Collapse、Cookie、Ctrl/Cmd+B、Tooltip、Mobile Sheet、宽度常量未改 |
 | `web/src/components/layout/components/section-page-layout.tsx` | 可选 `Description`；标题改为 semibold | 是 | 不传 description 时不渲染说明。没有给现有页面补 description |
@@ -116,7 +116,7 @@ Shell：
 
 ## Tests
 
-工作目录：`D:\doing\new-api\web`。
+工作目录：`D:\doing\yuanone\web`。
 
 | 命令 | Exit | 结果 |
 | --- | --- | --- |

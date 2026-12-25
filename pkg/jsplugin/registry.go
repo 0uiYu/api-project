@@ -110,12 +110,9 @@ type Meta struct {
 }
 
 // Upstream kinds a plugin driver can address. Every driver speaks to its
-// vendor; a driver that also builds its own native-route URLs when the channel
-// points at another New API gateway declares UpstreamKindNewAPI in
-// meta.upstreams, which is what makes it bindable to a type-60 channel.
+// vendor.
 const (
 	UpstreamKindVendor = "vendor"
-	UpstreamKindNewAPI = "new_api"
 )
 
 // SupportsUpstream reports whether the driver handles channels of the given
@@ -1185,7 +1182,7 @@ func normalizeV1Meta(meta *Meta) error {
 	}
 	seenUpstreams := make(map[string]bool, len(meta.Upstreams))
 	for _, kind := range meta.Upstreams {
-		if (kind != UpstreamKindVendor && kind != UpstreamKindNewAPI) || seenUpstreams[kind] {
+		if kind != UpstreamKindVendor || seenUpstreams[kind] {
 			return fmt.Errorf("unsupported or duplicate upstream kind %q", kind)
 		}
 		seenUpstreams[kind] = true
@@ -1286,9 +1283,6 @@ func normalizeV1Meta(meta *Meta) error {
 		}
 		if channelType == constant.ChannelTypeTaskPlugin {
 			return fmt.Errorf("plugin meta channelTypes must not contain the task plugin channel type")
-		}
-		if channelType == constant.ChannelTypeNewAPI {
-			return fmt.Errorf("plugin meta channelTypes must not contain the New API channel type; bind the plugin through task_extend_plugin_keys instead")
 		}
 		if _, duplicate := seenChannelTypes[channelType]; duplicate {
 			return fmt.Errorf("plugin meta channelTypes must be unique")

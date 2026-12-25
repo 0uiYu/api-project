@@ -92,7 +92,7 @@ func checkStreamEventsGolden(t *testing.T, name string, events []any) {
 	require.Equal(t, string(want), string(got), "conversion events drifted from golden snapshot %s", path)
 }
 
-// goldenInfo mirrors the host's default converter options (new-api's
+// goldenInfo mirrors the host's default converter options (yuanone's
 // model_setting defaults at the time the snapshots were recorded) so the
 // golden files stay comparable across the extraction.
 func goldenInfo() convmeta.Meta {

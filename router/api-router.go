@@ -345,6 +345,13 @@ func SetApiRouter(router *gin.Engine) {
 			systemInfoRoute.DELETE("/instances/:node_name", controller.DeleteStaleSystemInstance)
 		}
 
+		adminOverviewRoute := apiRouter.Group("/admin-overview")
+		adminOverviewRoute.Use(middleware.RootAuth(), middleware.DisableCache())
+		{
+			adminOverviewRoute.GET("/live", controller.GetAdminOverviewLive)
+			adminOverviewRoute.GET("/summary", controller.GetAdminOverviewSummary)
+		}
+
 		dataRoute := apiRouter.Group("/data")
 		dataRoute.GET("/", middleware.AdminAuth(), controller.GetAllQuotaDates)
 		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)

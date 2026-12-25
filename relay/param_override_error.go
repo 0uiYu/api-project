@@ -5,9 +5,9 @@ import (
 	"github.com/0uiYu/api-project/relaykit/types"
 )
 
-func newAPIErrorFromParamOverride(err error) *types.NewAPIError {
+func yuanOneErrorFromParamOverride(err error) *types.YuanOneError {
 	if fixedErr, ok := relaycommon.AsParamOverrideReturnError(err); ok {
-		return relaycommon.NewAPIErrorFromParamOverride(fixedErr)
+		return relaycommon.YuanOneErrorFromParamOverride(fixedErr)
 	}
 	return types.NewError(err, types.ErrorCodeChannelParamOverrideInvalid, types.ErrOptionWithSkipRetry())
 }

@@ -5,7 +5,6 @@ import { describe, test } from 'vitest'
 import {
   deriveInstallState,
   findMarketplaceVersion,
-  GITHUB_MARKETPLACE_INDEX_URL,
   indexHasIntegrityHashes,
   isDefaultMarketplaceSource,
   isStaleFactoryOverride,
@@ -19,7 +18,9 @@ import type {
   TaskPluginListItem,
 } from '../types'
 
-const OFFICIAL_INDEX_URL = 'https://www.newapi.ai/api/v1/plugins/index.json'
+const OFFICIAL_INDEX_URL = 'https://plugins.example.com/index.json'
+const GITHUB_MARKETPLACE_INDEX_URL =
+  'https://cdn.example.com/plugins/index.json'
 
 function marketplacePlugin(
   overrides: Partial<MarketplacePlugin> = {}
@@ -89,7 +90,7 @@ describe('marketplace source path resolution', () => {
   test('resolves against a root index without dropping the path', () => {
     assert.equal(
       resolvePluginSourceUrl(OFFICIAL_INDEX_URL, 'x/1.0.0/plugin.js'),
-      'https://www.newapi.ai/api/v1/plugins/x/1.0.0/plugin.js'
+      'https://plugins.example.com/x/1.0.0/plugin.js'
     )
   })
 
@@ -596,10 +597,9 @@ describe('source integrity and trust labels', () => {
     assert.equal(indexHasIntegrityHashes(index([])), false)
   })
 
-  test('labels both built-in index URLs as official sources', () => {
-    assert.equal(isDefaultMarketplaceSource(OFFICIAL_INDEX_URL), true)
-    assert.equal(isDefaultMarketplaceSource(` ${OFFICIAL_INDEX_URL} `), true)
-    assert.equal(isDefaultMarketplaceSource(GITHUB_MARKETPLACE_INDEX_URL), true)
+  test('treats every index URL as administrator-configured', () => {
+    assert.equal(isDefaultMarketplaceSource(OFFICIAL_INDEX_URL), false)
+    assert.equal(isDefaultMarketplaceSource(GITHUB_MARKETPLACE_INDEX_URL), false)
   })
 
   test('labels any other index URL as third-party', () => {

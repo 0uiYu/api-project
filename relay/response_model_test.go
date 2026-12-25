@@ -189,7 +189,7 @@ func TestResponseModelHandlersCaptureBeforeConversion(t *testing.T) {
 		body    string
 		format  types.RelayFormat
 		stream  bool
-		handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.NewAPIError)
+		handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.YuanOneError)
 	}{
 		{"chat", chat, types.RelayFormatOpenAI, false, openai.OpenaiHandler},
 		{"chat stream", chatStream, types.RelayFormatOpenAI, true, openai.OaiStreamHandler},
@@ -200,13 +200,13 @@ func TestResponseModelHandlersCaptureBeforeConversion(t *testing.T) {
 		{"responses buffered to chat", responsesStream, types.RelayFormatOpenAI, false, openai.OaiResponsesToChatBufferedStreamHandler},
 		{"chat to responses", chat, types.RelayFormatOpenAIResponses, false, openai.OaiChatToResponsesHandler},
 		{"chat to responses stream", chatStream, types.RelayFormatOpenAIResponses, true, openai.OaiChatToResponsesStreamHandler},
-		{"claude", claudeBody, types.RelayFormatClaude, false, func(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+		{"claude", claudeBody, types.RelayFormatClaude, false, func(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.YuanOneError) {
 			return claude.ClaudeHandler(c, resp, info)
 		}},
-		{"claude stream", claudeStream, types.RelayFormatClaude, true, func(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+		{"claude stream", claudeStream, types.RelayFormatClaude, true, func(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.YuanOneError) {
 			return claude.ClaudeStreamHandler(c, resp, info)
 		}},
-		{"claude to responses stream", claudeStream, types.RelayFormatOpenAIResponses, true, func(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
+		{"claude to responses stream", claudeStream, types.RelayFormatOpenAIResponses, true, func(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.YuanOneError) {
 			return claude.ClaudeResponsesStreamHandler(c, resp, info)
 		}},
 		{"gemini", geminiBody, types.RelayFormatGemini, false, gemini.GeminiTextGenerationHandler},

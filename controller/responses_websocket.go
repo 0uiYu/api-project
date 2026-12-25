@@ -24,8 +24,8 @@ type responsesWSRequestContextKey struct{}
 
 type responsesWSRequestState struct {
 	requestID string
-	handle    func(*gin.Context) *types.NewAPIError
-	apiError  *types.NewAPIError
+	handle    func(*gin.Context) *types.YuanOneError
+	apiError  *types.YuanOneError
 }
 
 // Each response.create runs the ordinary request middleware to completion,
@@ -82,7 +82,7 @@ func newResponsesWSRequestRunner(c *gin.Context) relay.ResponsesWSRequestRunner 
 		headers.Del(name)
 	}
 	remoteAddr := net.JoinHostPort(c.ClientIP(), "0")
-	return func(request *http.Request, requestID string, handle func(*gin.Context) *types.NewAPIError) *types.NewAPIError {
+	return func(request *http.Request, requestID string, handle func(*gin.Context) *types.YuanOneError) *types.YuanOneError {
 		state := &responsesWSRequestState{requestID: requestID, handle: handle}
 		ctx := context.WithValue(request.Context(), responsesWSRequestContextKey{}, state)
 		ctx = context.WithValue(ctx, common.RequestIdKey, requestID)

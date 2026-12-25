@@ -30,7 +30,7 @@ func Init() {
 
 // RecordRelayResult samples one finished relay exactly once, at the request
 // boundary, regardless of how many channel attempts it took.
-func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr *types.NewAPIError) {
+func RecordRelayResult(ctx context.Context, info *relaycommon.RelayInfo, apiErr *types.YuanOneError) {
 	if info == nil {
 		return
 	}

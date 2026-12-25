@@ -1,10 +1,10 @@
 export const THEME_STORAGE_KEYS = {
-  mode: 'newapi:theme:v1:mode',
-  preset: 'newapi:theme:v1:preset',
-  font: 'newapi:theme:v1:font',
-  radius: 'newapi:theme:v1:radius',
-  scale: 'newapi:theme:v1:scale',
-  contentLayout: 'newapi:theme:v1:content-layout',
+  mode: 'yuanone:theme:v1:mode',
+  preset: 'yuanone:theme:v1:preset',
+  font: 'yuanone:theme:v1:font',
+  radius: 'yuanone:theme:v1:radius',
+  scale: 'yuanone:theme:v1:scale',
+  contentLayout: 'yuanone:theme:v1:content-layout',
 } as const
 
 export function readThemePreference<T extends string>(

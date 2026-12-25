@@ -242,7 +242,7 @@ func TestPollingPassesExecutingChannelTypeToAdaptor(t *testing.T) {
 	truncate(t)
 	const channelID = 112
 	baseURL := "https://gateway.example"
-	gateway := &model.Channel{Id: channelID, Type: constant.ChannelTypeNewAPI, Name: "gateway", Key: "sk-gateway", Status: common.ChannelStatusEnabled, BaseURL: &baseURL}
+	gateway := &model.Channel{Id: channelID, Type: constant.ChannelTypeSub2API, Name: "gateway", Key: "sk-gateway", Status: common.ChannelStatusEnabled, BaseURL: &baseURL}
 	gateway.SetOtherSettings(dto.ChannelOtherSettings{DisableTaskPollingSleep: true})
 	require.NoError(t, model.DB.Create(gateway).Error)
 	task := seedPollingTask(t, channelID, "task_gateway", "upstream_gateway")
@@ -256,7 +256,7 @@ func TestPollingPassesExecutingChannelTypeToAdaptor(t *testing.T) {
 	require.NoError(t, UpdateVideoTasks(context.Background(), constant.TaskPlatform("kling"), taskChannels, tasks))
 	meta := perTask.initChannelMeta()
 	require.NotNil(t, meta, "per-task polling initializes the adaptor with channel metadata")
-	assert.Equal(t, constant.ChannelTypeNewAPI, meta.ChannelType, "the adaptor derives the upstream kind from the channel type")
+	assert.Equal(t, constant.ChannelTypeSub2API, meta.ChannelType, "the adaptor derives the upstream kind from the channel type")
 	assert.Equal(t, channelID, meta.ChannelId)
 	assert.Equal(t, baseURL, meta.ChannelBaseUrl)
 
@@ -264,7 +264,7 @@ func TestPollingPassesExecutingChannelTypeToAdaptor(t *testing.T) {
 	require.NoError(t, UpdateBatchTasks(context.Background(), batch, taskChannels, tasks))
 	meta = batch.initChannelMeta()
 	require.NotNil(t, meta, "batch polling initializes the adaptor with channel metadata")
-	assert.Equal(t, constant.ChannelTypeNewAPI, meta.ChannelType)
+	assert.Equal(t, constant.ChannelTypeSub2API, meta.ChannelType)
 	assert.Equal(t, channelID, meta.ChannelId)
 	assert.Equal(t, baseURL, meta.ChannelBaseUrl)
 }

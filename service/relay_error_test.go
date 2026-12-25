@@ -126,12 +126,12 @@ func TestProcessChannelErrorMasksDisableReasonAndNotification(t *testing.T) {
 }
 
 func TestDecideRelayRetryReasons(t *testing.T) {
-	upstream := func(status int) *types.NewAPIError {
+	upstream := func(status int) *types.YuanOneError {
 		return types.NewOpenAIError(errors.New("upstream"), types.ErrorCodeBadResponseStatusCode, status)
 	}
 	for _, tc := range []struct {
 		name    string
-		err     *types.NewAPIError
+		err     *types.YuanOneError
 		retries int
 		setup   func(*gin.Context)
 		want    PolicyDecision

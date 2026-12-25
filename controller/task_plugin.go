@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/0uiYu/api-project/common"
-	"github.com/0uiYu/api-project/constant"
 	"github.com/0uiYu/api-project/i18n"
 	"github.com/0uiYu/api-project/logger"
 	"github.com/0uiYu/api-project/model"
@@ -525,25 +524,9 @@ func SetTaskPluginStatus(c *gin.Context) {
 		}
 		if cascade {
 			for _, channel := range channels {
-				if channel.Type == constant.ChannelTypeNewAPI {
-					// A gateway channel also carries ordinary traffic, so the
-					// cascade only drops this plugin from its bindings.
-					unbound, unbindErr := model.UnbindTaskPlugin(channel.Id, key)
-					if unbindErr != nil {
-						common.ApiError(c, unbindErr)
-						return
-					}
-					if unbound {
-						unboundChannels++
-					}
-					continue
-				}
 				if model.UpdateChannelStatus(channel.Id, "", common.ChannelStatusManuallyDisabled, "task plugin disabled") {
 					disabledChannels++
 				}
-			}
-			if unboundChannels > 0 {
-				model.InitChannelCache()
 			}
 		}
 	}

@@ -26,7 +26,7 @@ func (r *StreamResult) Error(err error) {
 		return
 	}
 	r.status.RecordError(err.Error())
-	var apiErr *types.NewAPIError
+	var apiErr *types.YuanOneError
 	if errors.As(err, &apiErr) {
 		r.status.MarkFailed(string(apiErr.GetErrorCode()), apiErr.ToOpenAIError().Type, apiErr.StatusCode)
 	}

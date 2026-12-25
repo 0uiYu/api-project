@@ -51,17 +51,17 @@ describe('platform home', () => {
 
     const title = screen.getByRole('heading', { level: 1 })
     expect(title).toHaveTextContent(
-      'Connect to quality models worldwide through a Stable API platform'
+      'Connect to quality models worldwide through a YuanOne platform'
     )
     expect(title.querySelector('.text-\\[\\#1E3A8A\\]')).toHaveTextContent(
-      'Stable API'
+      'YuanOne'
     )
     expect(
       screen.getByText('Models on this site share one address')
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'One API for the models on this site, so developers can connect and focus on the product.'
+        'YuanOne for the models on this site, so developers can connect and focus on the product.'
       )
     ).toBeInTheDocument()
     expect(screen.getAllByText('Northline')).toHaveLength(2)
@@ -193,7 +193,7 @@ describe('platform home', () => {
   })
 
   it('uses the brand name when the site name is still the default', async () => {
-    useSystemConfigStore.getState().setConfig({ systemName: 'Stable API' })
+    useSystemConfigStore.getState().setConfig({ systemName: '源一' })
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -210,19 +210,18 @@ describe('platform home', () => {
       </QueryClientProvider>
     )
 
-    expect(screen.getByRole('img', { name: 'Stable' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: '源一' })).toHaveAttribute(
       'src',
-      '/stable-logo.png'
+      '/yuanone-logo.png'
     )
-    expect(screen.getAllByText('Stable')).toHaveLength(1)
-    // The raw default name never renders as text here; the headline's
-    // "Stable API" highlight is a separate copy string.
-    expect(screen.queryByText('New API')).not.toBeInTheDocument()
+    expect(screen.getAllByText('源一')).toHaveLength(1)
+    // The legacy brand copy must not appear anywhere on the landing page.
+    expect(screen.queryByText('Stable')).not.toBeInTheDocument()
   })
 
   it('uses an uploaded logo and still shows the brand name', async () => {
     useSystemConfigStore.getState().setConfig({
-      systemName: 'Stable API',
+      systemName: '源一',
       logo: '/custom-mark.png',
     })
     useSystemConfigStore.getState().setLoadedLogoUrl('/custom-mark.png')
@@ -246,7 +245,7 @@ describe('platform home', () => {
       'src',
       '/custom-mark.png'
     )
-    expect(document.querySelector('img[src="/stable-logo.png"]')).toBeNull()
-    expect(screen.getAllByText('Stable')).toHaveLength(2)
+    expect(document.querySelector('img[src="/yuanone-logo.png"]')).toBeNull()
+    expect(screen.getAllByText('源一')).toHaveLength(2)
   })
 })

@@ -28,7 +28,7 @@ func TestGetRequestURLAlphaSearch(t *testing.T) {
 	assert.Equal(t, "https://sub2api.example/v1/alpha/search", url)
 }
 
-func TestAdaptorInheritsNewAPIResponsesCompactSupport(t *testing.T) {
+func TestAdaptorInheritsYuanOneResponsesCompactSupport(t *testing.T) {
 	adaptor := &Adaptor{}
 	info := &relaycommon.RelayInfo{
 		ChannelMeta: &relaycommon.ChannelMeta{

@@ -137,7 +137,7 @@ func TestConvertImageRequestRejectsUnclaimedModelWithoutRetry(t *testing.T) {
 	for _, name := range []string{"wanx-style-repaint-v1", "custom-image-model"} {
 		info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: name}}
 		_, err := (&Adaptor{}).ConvertImageRequest(nil, info, dto.ImageRequest{Model: name, Prompt: "a cat"})
-		var apiErr *types.NewAPIError
+		var apiErr *types.YuanOneError
 		require.ErrorAs(t, err, &apiErr, name)
 		assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode, name)
 		assert.True(t, types.IsSkipRetryError(apiErr), name)

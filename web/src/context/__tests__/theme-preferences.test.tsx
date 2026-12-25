@@ -10,12 +10,12 @@ import { ThemeProvider, useTheme } from '@/context/theme-provider'
 import { initializeFrontendCache } from '@/lib/frontend-cache'
 
 const savedPreferences = {
-  'newapi:theme:v1:mode': 'dark',
-  'newapi:theme:v1:preset': 'rose-garden',
-  'newapi:theme:v1:font': 'serif',
-  'newapi:theme:v1:radius': 'lg',
-  'newapi:theme:v1:scale': 'sm',
-  'newapi:theme:v1:content-layout': 'centered',
+  'yuanone:theme:v1:mode': 'dark',
+  'yuanone:theme:v1:preset': 'rose-garden',
+  'yuanone:theme:v1:font': 'serif',
+  'yuanone:theme:v1:radius': 'lg',
+  'yuanone:theme:v1:scale': 'sm',
+  'yuanone:theme:v1:content-layout': 'centered',
 }
 
 function ThemeControls() {

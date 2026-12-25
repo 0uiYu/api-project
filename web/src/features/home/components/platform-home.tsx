@@ -12,9 +12,8 @@ import { DEFAULT_LOGO, DEFAULT_SYSTEM_NAME } from '@/lib/constants'
 
 import '../home.css'
 
-const fallbackBrandName = 'Stable'
-const stableLogo = '/stable-logo.png'
-const titleMark = 'Stable API'
+const fallbackBrandName = '源一'
+const brandLogo = '/yuanone-logo.png'
 // Ice-blue wash over white: three soft radials, drawn top layer last.
 const pageBackground = [
   'radial-gradient(ellipse 48% 34% at 50% -6%, rgba(219,234,254,0.9), rgba(255,255,255,0) 70%)',
@@ -34,8 +33,9 @@ export function PlatformHome() {
   const showBrandText = showLogo || brandName !== fallbackBrandName
   const apiAddress = t('API address placeholder')
   const title = t(
-    'Connect to quality models worldwide through a Stable API platform'
+    'Connect to quality models worldwide through a YuanOne platform'
   )
+  const titleMark = t('YuanOne')
   const titleMarkIndex = title.indexOf(titleMark)
 
   useEffect(() => {
@@ -146,7 +146,7 @@ export function PlatformHome() {
               />
             ) : (
               <img
-                src={stableLogo}
+                src={brandLogo}
                 alt={showBrandText ? '' : brandName}
                 className='h-8 w-auto'
               />
@@ -203,7 +203,7 @@ export function PlatformHome() {
           <AnimateInView delay={160}>
             <p className='mt-5 max-w-xl text-base leading-7 text-[#64748B]'>
               {t(
-                'One API for the models on this site, so developers can connect and focus on the product.'
+                'YuanOne for the models on this site, so developers can connect and focus on the product.'
               )}
             </p>
           </AnimateInView>

@@ -3,7 +3,7 @@
  */
 
 // System Configuration Defaults
-export const DEFAULT_SYSTEM_NAME = 'Stable API'
+export const DEFAULT_SYSTEM_NAME = '源一'
 export const DEFAULT_LOGO = '/logo.png'
 
 // LocalStorage Keys

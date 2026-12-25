@@ -12,7 +12,7 @@ import (
 
 var StartTime = time.Now().Unix() // unit: second
 var Version = "v0.0.0"            // this hard coding will be replaced automatically when building, no need to manually change
-var SystemName = "Stable API"
+var SystemName = "源一"
 var Footer = ""
 var Logo = ""
 var TopUpLink = ""
@@ -185,7 +185,7 @@ var GeminiSafetySetting string
 var CohereSafetySetting string
 
 const (
-	RequestIdKey         = "X-Oneapi-Request-Id"
+	RequestIdKey         = "X-YuanOne-Request-Id"
 	UpstreamRequestIdKey = "X-Upstream-Request-Id"
 )
 

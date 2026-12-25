@@ -39,8 +39,8 @@ var (
 )
 
 const (
-	subscriptionPlanCacheNamespace     = "new-api:subscription_plan:v1"
-	subscriptionPlanInfoCacheNamespace = "new-api:subscription_plan_info:v1"
+	subscriptionPlanCacheNamespace     = "yuanone:subscription_plan:v1"
+	subscriptionPlanInfoCacheNamespace = "yuanone:subscription_plan_info:v1"
 )
 
 var (

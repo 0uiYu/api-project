@@ -261,7 +261,7 @@ func TestAwsHandlersCancelSdkRequestAndSkipRetry(t *testing.T) {
 	tests := []struct {
 		name    string
 		request any
-		handle  func(*gin.Context, *relaycommon.RelayInfo, *Adaptor) (*relaytypes.NewAPIError, *dto.Usage)
+		handle  func(*gin.Context, *relaycommon.RelayInfo, *Adaptor) (*relaytypes.YuanOneError, *dto.Usage)
 	}{
 		{name: "non-stream", request: newAwsInvokeModelInput(), handle: awsHandler},
 		{name: "stream", request: newAwsStreamInput(), handle: awsStreamHandler},
@@ -284,7 +284,7 @@ func TestAwsHandlersCancelSdkRequestAndSkipRetry(t *testing.T) {
 			info := newAwsTestRelayInfo()
 
 			type handlerResult struct {
-				err   *relaytypes.NewAPIError
+				err   *relaytypes.YuanOneError
 				usage *dto.Usage
 			}
 			results := make(chan handlerResult, 1)
@@ -405,7 +405,7 @@ func TestAwsStreamHandlerStopsAtClientCancellation(t *testing.T) {
 	adaptor := &Adaptor{AwsClient: client, AwsReq: newAwsStreamInput()}
 
 	type handlerResult struct {
-		err   *relaytypes.NewAPIError
+		err   *relaytypes.YuanOneError
 		usage *dto.Usage
 	}
 	results := make(chan handlerResult, 1)

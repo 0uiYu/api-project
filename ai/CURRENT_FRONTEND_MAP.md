@@ -1,7 +1,7 @@
 # 当前前端地图
 
 扫描日期：2026-10-06  
-扫描根目录：`D:\doing\new-api\web`  
+扫描根目录：`D:\doing\yuanone\web`  
 路由事实来源：`web/src/routeTree.gen.ts` 与 `web/src/routes/**`  
 API 事实来源：`web/src` 中非测试代码的 `api.get/post/put/patch/delete` 与 `/api/` 字面量  
 
@@ -9,7 +9,7 @@ API 事实来源：`web/src` 中非测试代码的 `api.get/post/put/patch/delet
 
 ## 1. 结论
 
-当前前端仍是 New API 控制台，不是一套已换牌的独立产品。默认名称是 `New API`，运行时名称、Logo、页脚 HTML 来自 `GET /api/status`。
+当前前端仍是 YuanOne 控制台，不是一套已换牌的独立产品。默认名称是 `YuanOne`，运行时名称、Logo、页脚 HTML 来自 `GET /api/status`。
 
 路由由 TanStack Router 文件路由生成。登录后的页面都挂在无路径布局 `/_authenticated` 下。角色只有四档：访客 `0`、用户 `1`、管理员 `10`、超级管理员 `100`（`web/src/lib/roles.ts`）。
 
@@ -21,7 +21,7 @@ API 事实来源：`web/src` 中非测试代码的 `api.get/post/put/patch/delet
 
 | 项 | 源码位置 | 事实 |
 | --- | --- | --- |
-| 包名 | `web/package.json` | `newapi-web` |
+| 包名 | `web/package.json` | `yuanone-web` |
 | UI | `web/AGENTS.md` | React 19、TypeScript、TanStack Router / Query / Table、Zustand、i18next、Tailwind、Base UI |
 | 构建 | `web/rsbuild.config.ts` | 入口 `src/main.tsx`，HTML 模板 `index.html`，favicon `public/favicon.ico` |
 | HTTP | `web/src/lib/http-client.ts` | axios `baseURL: ''`，`withCredentials: true` |
@@ -509,30 +509,30 @@ section 定义在对应的 `section-registry.tsx`。非法 section 会重定向�
 
 | 项 | 位置 | 当前值 |
 | --- | --- | --- |
-| HTML title | `web/index.html` | `New API` |
+| HTML title | `web/index.html` | `YuanOne` |
 | meta description | 同上 | `Unified AI API gateway and admin dashboard.` |
 | 运行时 title | `web/src/main.tsx` | `status.system_name`，否则保持 HTML |
-| 默认名 | `web/src/lib/constants.ts` | `DEFAULT_SYSTEM_NAME = 'New API'` |
+| 默认名 | `web/src/lib/constants.ts` | `DEFAULT_SYSTEM_NAME = 'YuanOne'` |
 | 默认 Logo | 同上 | `/logo.png` |
 | Logo 文件 | `web/public/logo.png` | 静态文件 |
 | favicon 构建 | `web/rsbuild.config.ts` | `web/public/favicon.ico` |
 | 运行时 favicon | `use-system-config.ts` 调用 `applyFaviconToDom(logo)` | 用状态里的 Logo 覆盖 |
-| SVG 标识 | `web/src/assets/logo.tsx` | `id="newapi-logo"`，`<title>New API</title>` |
-| 侧边栏/顶栏名 | `system-brand.tsx` | `status.system_name`，否则 `New API` |
-| 页脚名 | `web/src/components/layout/components/footer.tsx` | 系统名，否则 `New API` |
+| SVG 标识 | `web/src/assets/logo.tsx` | `id="yuanone-logo"`，`<title>YuanOne</title>` |
+| 侧边栏/顶栏名 | `system-brand.tsx` | `status.system_name`，否则 `YuanOne` |
+| 页脚名 | `web/src/components/layout/components/footer.tsx` | 系统名，否则 `YuanOne` |
 | 页脚 HTML | 同上 | `status` 映射出的 `footerHtml` 优先，用 `dangerouslySetInnerHTML` |
-| 演示站外链 | 同上，仅 `demoSiteEnabled` | `https://docs.newapi.pro/...`，以及 one-api、midjourney-proxy、new-api-key-tool 的 GitHub |
+| 演示站外链 | 同上，仅 `demoSiteEnabled` | `https://github.com/0uiYu/api-project/...`，以及 yuanone、midjourney-proxy、api-project 的 GitHub |
 | 协议链接 | 同上 | `user_agreement_enabled`、`privacy_policy_enabled` |
-| 主题存储键 | `web/src/context/__tests__/theme-preferences.test.tsx` 所覆盖的键 | `newapi:theme:v1:*` |
-| 聊天链接默认名 | `web/src/features/chat/lib/chat-links.ts` | 查询参数 `name=New API` |
-| 包名 | `web/package.json` | `newapi-web` |
+| 主题存储键 | `web/src/context/__tests__/theme-preferences.test.tsx` 所覆盖的键 | `yuanone:theme:v1:*` |
+| 聊天链接默认名 | `web/src/features/chat/lib/chat-links.ts` | 查询参数 `name=YuanOne` |
+| 包名 | `web/package.json` | `yuanone-web` |
 | 更新仓库 | `web/src/features/system-update/api.ts` | `0uiYu/api-project` |
 
 公开目录里还有支付图：`pay-apple.png`、`pay-card.png`、`pay-google.png`、`waffo-logo-dark.svg`、`waffo-logo-light.svg`。
 
 站点名称、Logo、页脚、关于、首页内容、文档链接、协议正文的编辑入口是 `/system-settings/site/system-info`（`web/src/features/system-settings/site/section-registry.tsx`）。
 
-本次扫描没有发现第二套产品名替换了 `New API`。文案和组件默认值仍写着 New API。fork 上能直接看到的品牌差异是更新检查指向 `0uiYu/api-project`。
+本次扫描没有发现第二套产品名替换了 `YuanOne`。文案和组件默认值仍写着 YuanOne。fork 上能直接看到的品牌差异是更新检查指向 `0uiYu/api-project`。
 
 ## 10. 国际化
 
@@ -553,7 +553,7 @@ section 定义在对应的 `section-registry.tsx`。非法 section 会重定向�
 
 用户切换语言时，`LanguageSwitcher` 把语言写回 `PUT /api/user/self`。
 
-## 11. 哪些是 New API 核心
+## 11. 哪些是 YuanOne 核心
 
 这些页面和接口对应网关本体：没有它们，转发、鉴权、计费或账号就不能从控制台操作。
 

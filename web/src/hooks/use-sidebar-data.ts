@@ -6,6 +6,7 @@ import {
   Crown,
   FileText,
   Key,
+  LayoutDashboard,
   PlugZap,
   Radio,
   ServerCog,
@@ -93,6 +94,12 @@ export function useSidebarData(): SidebarData {
         id: 'admin',
         title: t('Admin Console'),
         items: [
+          {
+            title: t('Data Overview'),
+            url: '/overview',
+            icon: LayoutDashboard,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
           {
             title: t('Model Call Analytics'),
             url: '/dashboard/models',

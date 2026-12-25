@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-bg="slate">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>管理端 · 数据总览 · 科技感一屏设计稿</title>
+<style>
+  :root {
+    --font: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f172a;
+    --scene-base: linear-gradient(180deg, #111c33 0%, #0f172a 45%, #0b1220 100%);
+    --bg-grid: rgba(255, 255, 255, 0.03);
+    --glow-1: rgba(37, 99, 235, 0.10);
+    --glow-2: rgba(125, 211, 252, 0.06);
+    --glow-3: rgba(15, 23, 42, 0);
+    --glow-4: rgba(2, 6, 23, 0.35);
+    --au-1: rgba(59, 130, 246, 0.10);
+    --au-2: rgba(125, 211, 252, 0.06);
+    --au-3: rgba(99, 102, 241, 0.06);
+    --au-4: rgba(37, 99, 235, 0.05);
+    --panel: linear-gradient(180deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.86));
+    --panel-border: rgba(148, 163, 184, 0.16);
+    --panel-border-strong: rgba(148, 163, 184, 0.28);
+    --panel-highlight: rgba(226, 232, 240, 0.25);
+    --ink: #f1f5f9;
+    --ink-secondary: #94a3b8;
+    --ink-tertiary: #64748b;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.12);
+    --accent-border: rgba(56, 189, 248, 0.38);
+    --series-0: #338ced;
+    --series-1: #e76624;
+    --series-2: #00a888;
+    --track: rgba(148, 163, 184, 0.15);
+    --grid: rgba(148, 163, 184, 0.10);
+    --good-text: #5ee08a;
+    --good-bg: rgba(10, 172, 35, 0.16);
+    --good-dot: #0aac23;
+    --bad-text: #ff8f8f;
+    --bad-bg: rgba(220, 60, 61, 0.18);
+    --warn-text: #ffd166;
+    --warn-bg: rgba(251, 179, 21, 0.14);
+    --tooltip-bg: rgba(2, 6, 23, 0.96);
+    --chip-bg: rgba(15, 23, 42, 0.72);
+    --tooltip-border: rgba(148, 163, 184, 0.25);
+    --tooltip-ink: #f1f6ff;
+    --panel-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px -38px rgba(0, 0, 0, 0.85);
+  }
+  html[data-theme="dark"][data-bg="github"] {
+    --bg: #0d1117;
+    --scene-base: linear-gradient(180deg, #0d1117 0%, #090d13 100%);
+    --glow-1: rgba(31, 111, 235, 0.08);
+    --glow-2: rgba(88, 166, 255, 0.05);
+    --glow-3: rgba(13, 17, 23, 0);
+    --glow-4: rgba(1, 4, 9, 0.4);
+    --au-1: rgba(88, 166, 255, 0.07);
+    --au-2: rgba(88, 166, 255, 0.05);
+    --au-3: rgba(31, 111, 235, 0.05);
+    --au-4: rgba(110, 118, 129, 0.05);
+    --panel: linear-gradient(180deg, rgba(22, 27, 34, 0.88), rgba(13, 17, 23, 0.94));
+    --panel-border: rgba(240, 246, 252, 0.12);
+    --panel-border-strong: rgba(240, 246, 252, 0.22);
+    --panel-highlight: rgba(240, 246, 252, 0.20);
+    --ink: #e6edf3;
+    --ink-secondary: #8b949e;
+    --ink-tertiary: #6e7681;
+    --accent: #58a6ff;
+    --accent-soft: rgba(88, 166, 255, 0.12);
+    --accent-border: rgba(88, 166, 255, 0.40);
+    --track: rgba(240, 246, 252, 0.10);
+    --grid: rgba(240, 246, 252, 0.07);
+    --chip-bg: rgba(13, 17, 23, 0.76);
+    --tooltip-bg: rgba(1, 4, 9, 0.97);
+  }
+  html[data-theme="dark"][data-bg="zinc"] {
+    --bg: #09090b;
+    --scene-base: linear-gradient(180deg, #0c0c0f 0%, #09090b 100%);
+    --glow-1: rgba(63, 63, 70, 0.16);
+    --glow-2: rgba(96, 165, 250, 0.05);
+    --glow-3: rgba(9, 9, 11, 0);
+    --glow-4: rgba(0, 0, 0, 0.45);
+    --au-1: rgba(161, 161, 170, 0.06);
+    --au-2: rgba(96, 165, 250, 0.05);
+    --au-3: rgba(113, 113, 122, 0.05);
+    --au-4: rgba(255, 255, 255, 0.03);
+    --panel: linear-gradient(180deg, rgba(24, 24, 27, 0.88), rgba(12, 12, 14, 0.94));
+    --panel-border: rgba(255, 255, 255, 0.10);
+    --panel-border-strong: rgba(255, 255, 255, 0.18);
+    --panel-highlight: rgba(255, 255, 255, 0.20);
+    --ink: #fafafa;
+    --ink-secondary: #a1a1aa;
+    --ink-tertiary: #71717a;
+    --accent: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.12);
+    --accent-border: rgba(96, 165, 250, 0.40);
+    --track: rgba(255, 255, 255, 0.09);
+    --grid: rgba(255, 255, 255, 0.06);
+    --chip-bg: rgba(9, 9, 11, 0.78);
+    --tooltip-bg: rgba(9, 9, 11, 0.97);
+  }
+  html[data-theme="dark"][data-bg="graphite"] {
+    --bg: #121316;
+    --scene-base: linear-gradient(180deg, #16181d 0%, #101114 100%);
+    --glow-1: rgba(148, 163, 184, 0.08);
+    --glow-2: rgba(125, 211, 252, 0.04);
+    --glow-3: rgba(18, 19, 22, 0);
+    --glow-4: rgba(0, 0, 0, 0.4);
+    --au-1: rgba(148, 163, 184, 0.07);
+    --au-2: rgba(125, 211, 252, 0.05);
+    --au-3: rgba(107, 114, 128, 0.05);
+    --au-4: rgba(255, 255, 255, 0.03);
+    --panel: linear-gradient(180deg, rgba(28, 30, 36, 0.90), rgba(18, 19, 23, 0.94));
+    --panel-border: rgba(255, 255, 255, 0.09);
+    --panel-border-strong: rgba(255, 255, 255, 0.17);
+    --panel-highlight: rgba(255, 255, 255, 0.18);
+    --ink: #e8eaed;
+    --ink-secondary: #9aa1ac;
+    --ink-tertiary: #6b7280;
+    --accent: #7dd3fc;
+    --accent-soft: rgba(125, 211, 252, 0.11);
+    --accent-border: rgba(125, 211, 252, 0.36);
+    --track: rgba(255, 255, 255, 0.09);
+    --grid: rgba(255, 255, 255, 0.06);
+    --chip-bg: rgba(18, 19, 22, 0.78);
+    --tooltip-bg: rgba(10, 11, 13, 0.97);
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f0f2f5;
+    --scene-base: linear-gradient(180deg, #f5f7fa 0%, #eef1f6 100%);
+    --bg-grid: rgba(15, 23, 42, 0.03);
+    --glow-1: rgba(22, 119, 255, 0.05);
+    --glow-2: rgba(125, 211, 252, 0.05);
+    --glow-3: rgba(226, 232, 240, 0.30);
+    --glow-4: rgba(255, 255, 255, 0);
+    --au-1: rgba(22, 119, 255, 0.05);
+    --au-2: rgba(125, 211, 252, 0.05);
+    --au-3: rgba(203, 213, 225, 0.18);
+    --au-4: rgba(255, 255, 255, 0);
+    --panel: #ffffff;
+    --panel-border: #e5e8ef;
+    --panel-border-strong: #d5dbe5;
+    --panel-highlight: rgba(22, 119, 255, 0.25);
+    --ink: #1f2937;
+    --ink-secondary: #5b6577;
+    --ink-tertiary: #8a93a3;
+    --accent: #1677ff;
+    --accent-soft: rgba(22, 119, 255, 0.10);
+    --accent-border: rgba(22, 119, 255, 0.30);
+    --series-0: #257de0;
+    --series-1: #f47230;
+    --series-2: #00a888;
+    --track: #eef2f7;
+    --grid: #e8edf3;
+    --good-text: #0a6b1f;
+    --good-bg: #eaf8ee;
+    --good-dot: #0aac23;
+    --bad-text: #b42318;
+    --bad-bg: #fdeeec;
+    --warn-text: #9a5b00;
+    --warn-bg: #fff5e5;
+    --tooltip-bg: #0f172a;
+    --chip-bg: rgba(255, 255, 255, 0.88);
+    --tooltip-border: transparent;
+    --tooltip-ink: #ffffff;
+    --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -20px rgba(15, 23, 42, 0.18);
+  }
+  html[data-theme="light"] #bgCanvas { display: none; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(1150px 640px at 10% -12%, var(--glow-1), transparent 64%),
+      radial-gradient(980px 580px at 94% -6%, var(--glow-2), transparent 62%),
+      radial-gradient(880px 700px at 2% 112%, var(--glow-3), transparent 66%),
+      radial-gradient(1020px 720px at 98% 110%, var(--glow-4), transparent 66%),
+      var(--scene-base);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  body::before {
+    content: ""; position: fixed; inset: -22%; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(38% 34% at 22% 24%, var(--au-1), transparent 70%),
+      radial-gradient(34% 30% at 78% 18%, var(--au-2), transparent 70%),
+      radial-gradient(36% 34% at 18% 82%, var(--au-3), transparent 70%),
+      radial-gradient(36% 32% at 84% 84%, var(--au-4), transparent 70%);
+    filter: blur(42px);
+    animation: auroraDrift 26s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+  @keyframes auroraDrift {
+    0% { transform: translate3d(-2%, -1.5%, 0) scale(1.02) rotate(0deg); }
+    50% { transform: translate3d(1.6%, 1%, 0) scale(1.07) rotate(1.6deg); }
+    100% { transform: translate3d(-1%, 2%, 0) scale(1.03) rotate(-1deg); }
+  }
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes drawLine {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes areaFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes valueIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseHalo {
+    0% { transform: scale(1); opacity: 0.55; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+  @keyframes livePulse {
+    0% { box-shadow: 0 0 0 0 rgba(10, 172, 35, 0.55), 0 0 10px var(--good-dot); }
+    70% { box-shadow: 0 0 0 6px rgba(10, 172, 35, 0), 0 0 10px var(--good-dot); }
+    100% { box-shadow: 0 0 0 0 rgba(10, 172, 35, 0), 0 0 10px var(--good-dot); }
+  }
+  @keyframes scanSweep {
+    0% { transform: translateX(-120%); }
+    100% { transform: translateX(420%); }
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.65;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  }
+  .page {
+    position: relative; z-index: 1;
+    height: 100vh; height: 100dvh;
+    max-width: 1920px; margin: 0 auto;
+    padding: clamp(11px, 1.7vh, 18px) clamp(16px, 1.8vw, 30px) clamp(10px, 1.5vh, 16px);
+    display: flex; flex-direction: column; gap: clamp(9px, 1.2vh, 13px);
+  }
+
+  /* Header */
+  .page-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; flex: none;
+  }
+  .head-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px; flex: none;
+    background: linear-gradient(135deg, #2563eb, #38bdf8);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 14px; font-weight: 700;
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+  }
+  .title-block { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  h1 { font-size: clamp(19px, 2.3vh, 24px); line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; margin: 0; }
+  .subtitle { margin: 0; font-size: 12px; color: var(--ink-secondary); letter-spacing: 0.02em; }
+  .head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 11.5px; color: var(--ink-secondary);
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--panel-border); background: var(--panel);
+    white-space: nowrap;
+  }
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--good-dot); flex: none;
+    box-shadow: 0 0 0 3px var(--good-bg), 0 0 10px var(--good-dot);
+    animation: livePulse 2.4s ease-out infinite;
+  }
+  .sys-clock {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em;
+    color: var(--ink-secondary); padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--panel-border); background: var(--panel); white-space: nowrap;
+  }
+  .tech-tag {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--accent-border); background: var(--accent-soft);
+    border-radius: 5px; padding: 2px 6px; margin-left: 8px; vertical-align: middle; font-weight: 600;
+  }
+  .side-index {
+    font-family: var(--mono); font-size: 10px; color: var(--accent); opacity: 0.85;
+    letter-spacing: 0.1em; margin-right: 6px;
+  }
+  .bg-picker {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 7px;
+    border: 1px solid var(--panel-border); border-radius: 999px; background: var(--panel);
+  }
+  .bg-swatch {
+    width: 16px; height: 16px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1.5px solid rgba(255, 255, 255, 0.28); transition: box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .bg-swatch:hover { transform: scale(1.12); }
+  .bg-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
+  .segmented {
+    display: inline-flex; padding: 3px; gap: 2px;
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px;
+  }
+  .segmented button {
+    border: 0; background: transparent; color: var(--ink-secondary);
+    font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 7px; cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .segmented button:hover { color: var(--ink); }
+  .segmented button[aria-pressed="true"] {
+    background: var(--accent-soft); color: var(--ink); font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--accent-border);
+  }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--panel-border);
+    background: var(--panel); color: var(--ink-secondary); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .icon-btn:hover { color: var(--ink); border-color: var(--panel-border-strong); }
+
+  /* Panels */
+  .panel {
+    position: relative; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 16px; box-shadow: var(--panel-shadow);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+  }
+  .panel::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent 0%, var(--panel-highlight) 32%, var(--accent) 50%, var(--panel-highlight) 68%, transparent 100%);
+    background-size: 220% 100%;
+    animation: borderSweep 7s linear infinite;
+    opacity: 0.85;
+  }
+  .panel::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background:
+      linear-gradient(var(--accent), var(--accent)) left top / 16px 1px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) left top / 1px 16px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right bottom / 16px 1px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right bottom / 1px 16px no-repeat;
+    opacity: 0.42;
+  }
+  .kpi-panel, .chart-card, .side-card {
+    animation: panelIn 0.55s cubic-bezier(0.16, 0.84, 0.32, 1) both;
+  }
+  .chart-card { animation-delay: 0.06s; }
+  .side-card:nth-child(1) { animation-delay: 0.12s; }
+  .side-card:nth-child(2) { animation-delay: 0.18s; }
+  .side-card:nth-child(3) { animation-delay: 0.24s; }
+  .kpi-panel { position: relative; }
+  .kpi-panel > .scan {
+    position: absolute; top: 0; bottom: 0; width: 90px; pointer-events: none; z-index: 2;
+    background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.06), transparent);
+    animation: scanSweep 9s linear infinite;
+  }
+
+  /* KPI bar */
+  .kpi-panel {
+    flex: none;
+  }
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kpi-row + .kpi-row { border-top: 1px solid var(--panel-border); }
+  .kpi-row.today {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 4%, transparent), transparent 58%);
+  }
+  .kpi-cell {
+    position: relative; min-width: 0;
+    padding: clamp(8px, 1.15vh, 12px) clamp(15px, 1.7vw, 26px);
+    display: flex; flex-direction: column;
+    transition: background 0.15s ease;
+  }
+  .kpi-cell:hover { background: var(--accent-soft); }
+  .kpi-cell + .kpi-cell::after {
+    content: ""; position: absolute; left: 0; top: 16%; bottom: 16%; width: 1px;
+    background: linear-gradient(180deg, transparent, var(--panel-border-strong), transparent);
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kpi-label {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--ink-secondary); letter-spacing: 0.05em;
+  }
+  .kpi-kicker { width: 14px; height: 2px; border-radius: 2px; background: var(--kpi-color); box-shadow: 0 0 8px var(--kpi-color); flex: none; }
+  .kpi-icon { color: var(--kpi-color); opacity: 0.85; display: inline-flex; }
+  .kpi-value {
+    font-size: clamp(21px, 2.3vw, 33px); font-weight: 650; letter-spacing: -0.035em;
+    line-height: 1.05; margin-top: clamp(4px, 0.65vh, 7px); white-space: nowrap;
+    background: linear-gradient(180deg, var(--ink) 30%, color-mix(in srgb, var(--ink) 72%, var(--kpi-color)) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .kpi-value.flash { animation: valueIn 0.34s ease both; }
+  .kpi-value .unit {
+    font-size: 0.4em; font-weight: 600; letter-spacing: 0.04em; margin-left: 5px;
+    color: var(--ink-tertiary); -webkit-text-fill-color: var(--ink-tertiary); text-transform: uppercase;
+  }
+  .kpi-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: auto; padding-top: clamp(4px, 0.6vh, 7px);
+  }
+  .kpi-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .delta {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .delta.up { color: var(--good-text); background: var(--good-bg); }
+  .delta.down { color: var(--bad-text); background: var(--bad-bg); }
+  .kpi-sub { font-size: 11.5px; color: var(--ink-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spark { width: 70px; height: 22px; flex: none; opacity: 0.9; }
+  .spark path { fill: none; stroke: var(--kpi-color); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--kpi-color)); }
+
+  /* Main area */
+  .main-row {
+    flex: 1; min-height: 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(272px, 26vw, 350px);
+    gap: clamp(9px, 1vw, 13px);
+  }
+  .chart-card {
+    min-width: 0; min-height: 0; display: flex; flex-direction: column;
+    padding: clamp(12px, 1.5vh, 17px) clamp(16px, 1.6vw, 24px) clamp(8px, 1.1vh, 12px);
+  }
+  .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; flex: none; }
+  .chart-title { font-size: clamp(14.5px, 1.8vh, 16.5px); font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  .chart-sub { font-size: 12px; color: var(--ink-tertiary); margin: 4px 0 0; letter-spacing: 0.01em; }
+  .chart-tabs {
+    display: inline-flex; background: rgba(148, 180, 230, 0.07);
+    border: 1px solid var(--panel-border); border-radius: 10px; padding: 2px; gap: 2px;
+  }
+  .chart-tabs button {
+    border: 0; background: transparent; font: inherit; font-size: 12px; color: var(--ink-secondary);
+    padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
+  }
+  .chart-tabs button:hover { color: var(--ink); }
+  .chart-tabs button[aria-pressed="true"] {
+    background: var(--accent-soft); color: var(--ink); font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--accent-border);
+  }
+  .series-stats { display: flex; align-items: center; gap: clamp(16px, 2.2vw, 32px); margin-top: clamp(6px, 0.9vh, 10px); flex: none; flex-wrap: wrap; }
+  .series-stat { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .series-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; }
+  .series-stat-name { font-size: 12px; color: var(--ink-secondary); white-space: nowrap; }
+  .series-stat-value { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; font-family: var(--mono); }
+  .series-stat-delta { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; }
+  .series-stat-delta.up { color: var(--good-text); background: var(--good-bg); }
+  .series-stat-delta.down { color: var(--bad-text); background: var(--bad-bg); }
+
+  .chart-wrap { position: relative; flex: 1; min-height: 0; margin-top: clamp(5px, 0.8vh, 9px); }
+  .chart-wrap svg { display: block; width: 100%; height: 100%; }
+  .axis-text { font-size: 10.5px; fill: var(--ink-tertiary); font-family: var(--font); letter-spacing: 0.02em; }
+  .grid-line { stroke: var(--grid); stroke-width: 1; }
+  .chart-wrap::before {
+    content: ""; position: absolute; inset: 6% 4% 10% 4%; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse 58% 58% at 52% 48%, color-mix(in srgb, var(--series-0) 16%, transparent), transparent 72%);
+    filter: blur(26px);
+  }
+  .chart-wrap svg { position: relative; z-index: 1; }
+  .series-line { fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: drawLine 1.1s cubic-bezier(0.3, 0.7, 0.2, 1) both; }
+  .series-line.s0 { stroke: var(--series-0); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--series-0) 65%, transparent)); }
+  .series-line.s1 { stroke: var(--series-1); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--series-1) 55%, transparent)); }
+  .area-fill { stroke: none; animation: areaFade 1.2s ease both; }
+  .data-node { fill: var(--bg); stroke-width: 1.7; }
+  .data-node.s0 { stroke: var(--series-0); }
+  .data-node.s1 { stroke: var(--series-1); }
+  .latest-halo { fill: none; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: pulseHalo 2.6s ease-out infinite; }
+  .latest-halo.s0 { stroke: var(--series-0); }
+  .latest-halo.s1 { stroke: var(--series-1); }
+  .latest-dot { stroke: var(--bg); stroke-width: 1.6; }
+  .latest-dot.s0 { fill: var(--series-0); filter: drop-shadow(0 0 6px var(--series-0)); }
+  .latest-dot.s1 { fill: var(--series-1); filter: drop-shadow(0 0 6px var(--series-1)); }
+  .chart-foot {
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--panel-border);
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.12em; color: var(--ink-tertiary);
+    text-transform: uppercase; flex: none;
+  }
+  .chart-foot .dot { color: var(--good-dot); }
+  .area-stop-0-start { stop-color: var(--series-0); stop-opacity: 0.22; }
+  .area-stop-0-end { stop-color: var(--series-0); stop-opacity: 0; }
+  .area-stop-1-start { stop-color: var(--series-1); stop-opacity: 0.14; }
+  .area-stop-1-end { stop-color: var(--series-1); stop-opacity: 0; }
+  .crosshair { stroke: var(--accent); stroke-opacity: 0.65; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+  .hover-dot-ring { fill: var(--bg); pointer-events: none; }
+  .hover-dot.s0 { fill: var(--series-0); pointer-events: none; }
+  .hover-dot.s1 { fill: var(--series-1); pointer-events: none; }
+  .chart-tooltip {
+    position: absolute; z-index: 8; pointer-events: none; opacity: 0;
+    transform: translate(-50%, -100%); transition: opacity 0.12s ease;
+    background: var(--tooltip-bg); color: var(--tooltip-ink);
+    border: 1px solid var(--tooltip-border); border-radius: 11px; padding: 9px 11px;
+    font-size: 12px; line-height: 1.55; white-space: nowrap;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(10px);
+  }
+  .tip-date { opacity: 0.64; font-size: 11px; margin-bottom: 3px; letter-spacing: 0.03em; }
+  .tip-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+  .tip-row .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .tip-row .tv { margin-left: auto; padding-left: 14px; font-weight: 600; font-family: var(--mono); }
+
+  /* Right rail */
+  .side-rail { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: clamp(9px, 1vw, 13px); }
+  .side-card { min-height: 0; display: flex; flex-direction: column; padding: clamp(10px, 1.3vh, 15px) clamp(13px, 1.2vw, 18px); }
+  .side-top5 { flex: 1.22; }
+  .side-growth { flex: 0.82; }
+  .side-channels { flex: 0.82; }
+  .side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: none; }
+  .side-title { font-size: 13.5px; font-weight: 600; margin: 0; letter-spacing: -0.005em; }
+  .side-sub { font-size: 11px; color: var(--ink-tertiary); margin: 0; white-space: nowrap; }
+  .side-sub b { color: var(--ink-secondary); font-weight: 600; font-family: var(--mono); }
+
+  .rank-list { list-style: none; margin: clamp(6px, 0.9vh, 10px) 0 0; padding: 0; display: flex; flex-direction: column; gap: clamp(5px, 0.85vh, 9px); overflow: hidden; }
+  .rank-item { min-width: 0; }
+  .rank-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .rank-name { font-size: 12.5px; color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-value { font-size: 11.5px; color: var(--ink-secondary); white-space: nowrap; }
+  .rank-value b { color: var(--ink); font-weight: 600; font-family: var(--mono); }
+  .rank-track { height: 5px; background: var(--track); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+  .rank-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--series-0) 70%, transparent), var(--accent));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+
+  .channels { list-style: none; margin: clamp(6px, 0.9vh, 10px) 0 0; padding: 0; display: flex; flex-direction: column; gap: clamp(4px, 0.75vh, 8px); }
+  .channel-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px auto; align-items: center; gap: 8px; min-width: 0; }
+  .channel-name { font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .channel-meter { height: 4px; background: var(--track); border-radius: 999px; overflow: hidden; }
+  .channel-fill { height: 100%; background: linear-gradient(90deg, var(--series-0), var(--accent)); border-radius: 999px; box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 50%, transparent); }
+  .channel-pct { font-size: 12px; font-weight: 600; color: var(--ink); text-align: right; font-family: var(--mono); }
+  .channel-state { display: inline-flex; align-items: center; justify-content: flex-end; width: 44px; }
+  .status-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 500; padding: 2px 6px; border-radius: 999px; white-space: nowrap; }
+  .status-chip.good { color: var(--good-text); background: var(--good-bg); }
+  .status-chip.warn { color: var(--warn-text); background: var(--warn-bg); }
+  .status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; box-shadow: 0 0 6px currentColor; }
+
+  .col-chart { display: flex; align-items: flex-end; gap: 8px; flex: 1; min-height: 0; margin-top: clamp(5px, 0.8vh, 9px); padding: 15px 2px 0; }
+  .col-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-height: 0; gap: 4px; position: relative; }
+  .col-bar-wrap { width: 100%; flex: 1; min-height: 0; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+  .col-bar {
+    width: min(100%, 18px); min-height: 3px; border-radius: 3px 3px 0 0;
+    background: #1d4ed8;
+    box-shadow: 0 0 10px color-mix(in srgb, #1d4ed8 45%, transparent);
+    transition: opacity 0.15s ease;
+  }
+  .col-item:hover .col-bar { opacity: 0.8; }
+  .col-peak-label { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; color: #3b82f6; white-space: nowrap; font-family: var(--mono); }
+  .col-x { font-size: 10px; color: var(--ink-tertiary); }
+
+  .note {
+    flex: none; font-size: 10.5px; color: var(--ink-tertiary); letter-spacing: 0.02em;
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+
+  /* Extra HUD / motion layers */
+  #bgCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.9; }
+  .hud-frame {
+    position: fixed; inset: 9px; pointer-events: none; z-index: 2; opacity: 0.5;
+    background:
+      linear-gradient(var(--accent), var(--accent)) left top / 20px 1px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) left top / 1px 20px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right top / 20px 1px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right top / 1px 20px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) left bottom / 20px 1px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) left bottom / 1px 20px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right bottom / 20px 1px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right bottom / 1px 20px no-repeat;
+  }
+  .sys-chip {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--ink-tertiary);
+    padding: 5px 9px; border-radius: 999px; border: 1px solid var(--panel-border);
+    background: var(--chip-bg); white-space: nowrap;
+  }
+  .sys-chip b { color: var(--ink-secondary); font-weight: 600; }
+  .chart-beam {
+    position: absolute; top: 12%; bottom: 9%; width: 1px; left: 6%; z-index: 2; pointer-events: none;
+    background: linear-gradient(180deg, transparent, var(--accent), transparent);
+    box-shadow: 0 0 18px var(--accent), 0 0 3px var(--accent);
+    animation: beamSweep 6.5s linear infinite;
+  }
+  @keyframes beamSweep {
+    0% { left: 5%; opacity: 0; }
+    12% { opacity: 0.55; }
+    88% { opacity: 0.55; }
+    100% { left: 95%; opacity: 0; }
+  }
+  .chart-readout {
+    position: absolute; top: 4px; right: 6px; z-index: 4; pointer-events: none; white-space: nowrap;
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; color: var(--ink-secondary);
+    background: var(--chip-bg); border: 1px solid var(--panel-border); border-radius: 6px;
+    padding: 3px 8px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .avg-line { stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1; stroke-dasharray: 4 5; }
+  .avg-label { font-family: var(--mono); font-size: 9.5px; fill: var(--ink-tertiary); letter-spacing: 0.08em; }
+  @keyframes borderSweep { from { background-position: 160% 0; } to { background-position: -160% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+  @media (max-width: 1320px) {
+    .sys-chip { display: none; }
+  }
+  @media (max-height: 760px), (max-width: 1080px) {
+    .page { padding-top: 8px; padding-bottom: 8px; }
+    .subtitle, .note, .live-pill, .sys-chip { display: none; }
+    .kpi-label { font-size: 11.5px; }
+    .kpi-sub { display: none; }
+    .chart-card { padding-top: 10px; padding-bottom: 8px; }
+    .side-card { padding-top: 8px; padding-bottom: 8px; }
+  }
+  @media (max-width: 900px) {
+    html, body { overflow: auto; height: auto; }
+    .page { height: auto; min-height: 100vh; }
+    .kpi-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-cell:nth-child(3)::after { display: none; }
+    .main-row { grid-template-columns: 1fr; }
+    .chart-card { min-height: 320px; }
+    .side-card { min-height: 165px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
+<div class="hud-frame" aria-hidden="true"></div>
+<div class="page">
+  <header class="page-head">
+    <div class="head-title">
+      <span class="brand-mark" aria-hidden="true">源</span>
+      <div class="title-block">
+        <h1>数据总览</h1>
+        <p class="subtitle">源一 · 管理端 / Admin Console</p>
+      </div>
+    </div>
+    <div class="head-actions">
+      <span class="sys-clock" id="sysClock">2026-12-17 00:00:00</span>
+      <span class="sys-chip">LATENCY <b>42ms</b></span>
+      <span class="sys-chip">UPTIME <b>99.98%</b></span>
+      <span class="live-pill"><span class="live-dot"></span>系统运行正常</span>
+      <div class="bg-picker" role="group" aria-label="背景风格">
+        <button type="button" class="bg-swatch" data-bg="slate" aria-pressed="true" title="Slate 深蓝灰" style="background:linear-gradient(135deg,#0f172a,#334155 60%,#38bdf8)"></button>
+        <button type="button" class="bg-swatch" data-bg="github" aria-pressed="false" title="GitHub 深灰" style="background:linear-gradient(135deg,#0d1117,#30363d 60%,#58a6ff)"></button>
+        <button type="button" class="bg-swatch" data-bg="zinc" aria-pressed="false" title="Zinc 纯黑" style="background:linear-gradient(135deg,#09090b,#27272a 60%,#60a5fa)"></button>
+        <button type="button" class="bg-swatch" data-bg="graphite" aria-pressed="false" title="Graphite 深灰" style="background:linear-gradient(135deg,#121316,#3f3f46 60%,#7dd3fc)"></button>
+        <button type="button" class="bg-swatch" data-bg="light" aria-pressed="false" title="经典浅色后台" style="background:linear-gradient(135deg,#f0f2f5,#ffffff 55%,#1677ff)"></button>
+      </div>
+      <div class="segmented" role="group" aria-label="时间范围">
+        <button type="button" data-range="7d" aria-pressed="true">近 7 天</button>
+        <button type="button" data-range="30d" aria-pressed="false">近 30 天</button>
+      </div>
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="切换深浅色" title="切换深浅色">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="panel kpi-panel" aria-label="核心经营指标">
+    <div class="scan" aria-hidden="true"></div>
+    <div class="kpi-row today" aria-label="今日实时">
+      <div class="kpi-cell" style="--kpi-color:#38bdf8">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>今日新增用户</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        </div>
+        <div class="kpi-value" id="today-newusers">143</div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-today-newusers"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>6.7%</span>
+            <span class="kpi-sub" id="sub-today-newusers">较昨日 +9 人</span>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-cell" style="--kpi-color:#9b87ff">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>今日 Token 消耗</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>
+        </div>
+        <div class="kpi-value" id="today-tokens">388M<span class="unit">tokens</span></div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-today-tokens"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>5.4%</span>
+            <span class="kpi-sub" id="sub-today-tokens">输入 292M · 输出 96M</span>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-cell" style="--kpi-color:#34d6a3">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>今日充值金额</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>
+        </div>
+        <div class="kpi-value" id="today-revenue">¥21,760<span class="unit">.00</span></div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-today-revenue"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>9.9%</span>
+            <span class="kpi-sub" id="sub-today-revenue">12 笔充值订单</span>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-cell" style="--kpi-color:#f5b83d">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>今日净利润</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+        </div>
+        <div class="kpi-value" id="today-profit">¥7,730<span class="unit">.00</span></div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-today-profit"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>17.1%</span>
+            <span class="kpi-sub" id="sub-today-profit">毛利率 35.5%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-row totals" aria-label="累计指标">
+      <div class="kpi-cell" style="--kpi-color:#38bdf8">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>用户总数</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+        </div>
+        <div class="kpi-value" id="kpi-users">12,486</div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-users"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>8.2%</span>
+            <span class="kpi-sub" id="sub-users">近 7 日新增 850</span>
+          </div>
+          <svg class="spark" viewBox="0 0 70 22" aria-hidden="true"><path d="M2 17 L11 15 L21 13 L31 14 L41 10 L51 8 L60 6 L68 4"/></svg>
+        </div>
+      </div>
+      <div class="kpi-cell" style="--kpi-color:#9b87ff">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>Token 消耗</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>
+        </div>
+        <div class="kpi-value" id="kpi-tokens">2.41B<span class="unit">tokens</span></div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-tokens"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>18.6%</span>
+            <span class="kpi-sub" id="sub-tokens">输入 1.76B · 输出 650M</span>
+          </div>
+          <svg class="spark" viewBox="0 0 70 22" aria-hidden="true"><path d="M2 18 L11 16 L21 17 L31 12 L41 9 L51 11 L60 6 L68 5"/></svg>
+        </div>
+      </div>
+      <div class="kpi-cell" style="--kpi-color:#34d6a3">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>充值收入</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>
+        </div>
+        <div class="kpi-value" id="kpi-revenue">¥128,460<span class="unit">.00</span></div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-revenue"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>12.4%</span>
+            <span class="kpi-sub" id="sub-revenue">386 笔充值订单</span>
+          </div>
+          <svg class="spark" viewBox="0 0 70 22" aria-hidden="true"><path d="M2 17 L11 15 L21 16 L31 11 L41 8 L51 10 L60 5 L68 4"/></svg>
+        </div>
+      </div>
+      <div class="kpi-cell" style="--kpi-color:#f5b83d">
+        <div class="kpi-top">
+          <span class="kpi-label"><span class="kpi-kicker"></span>净利润</span>
+          <span class="kpi-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+        </div>
+        <div class="kpi-value" id="kpi-profit">¥42,230<span class="unit">.00</span></div>
+        <div class="kpi-foot">
+          <div class="kpi-meta">
+            <span class="delta up" id="delta-profit"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.2 10 7.4H2L6 2.2Z" fill="currentColor"/></svg>16.9%</span>
+            <span class="kpi-sub" id="sub-profit">毛利率 32.9%</span>
+          </div>
+          <svg class="spark" viewBox="0 0 70 22" aria-hidden="true"><path d="M2 18 L11 16 L21 14 L31 15 L41 11 L51 9 L60 7 L68 4"/></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="main-row">
+    <div class="panel chart-card">
+      <div class="chart-head">
+        <div>
+          <h2 class="chart-title">经营趋势<span class="tech-tag">Live</span></h2>
+          <p class="chart-sub" id="chartSub">近 7 天 · 每日充值收入与额度消耗</p>
+        </div>
+        <div class="chart-tabs" role="group" aria-label="趋势指标">
+          <button type="button" data-tab="money" aria-pressed="true">金额</button>
+          <button type="button" data-tab="token" aria-pressed="false">Token</button>
+          <button type="button" data-tab="user" aria-pressed="false">用户</button>
+        </div>
+      </div>
+      <div class="series-stats" id="seriesStats"></div>
+      <div class="chart-wrap" id="chartWrap">
+        <div class="chart-tooltip" id="chartTooltip" role="status" aria-live="polite"></div>
+        <div class="chart-beam" aria-hidden="true"></div>
+        <div class="chart-readout" id="chartReadout">X -- · Y --</div>
+      </div>
+      <div class="chart-foot">
+        <span>Data source · Billing ledger</span>
+        <span><span class="dot">●</span> Synced <span id="syncTime">00:00:00</span> · auto refresh 60s</span>
+      </div>
+    </div>
+
+    <aside class="side-rail" aria-label="模型、用户与渠道">
+      <div class="panel side-card side-top5">
+        <div class="side-head">
+          <h2 class="side-title"><span class="side-index">01</span>模型 Token 消耗 Top 5</h2>
+          <p class="side-sub">近 7 天</p>
+        </div>
+        <ul class="rank-list">
+          <li class="rank-item" data-tip="gpt-5.2 · 1.02B tokens · ¥34,200 · 占比 42.3%">
+            <div class="rank-meta"><span class="rank-name">gpt-5.2</span><span class="rank-value"><b>1.02B</b> · ¥34,200</span></div>
+            <div class="rank-track"><div class="rank-fill" style="width:100%"></div></div>
+          </li>
+          <li class="rank-item" data-tip="claude-sonnet-4.5 · 612M tokens · ¥21,480 · 占比 25.4%">
+            <div class="rank-meta"><span class="rank-name">claude-sonnet-4.5</span><span class="rank-value"><b>612M</b> · ¥21,480</span></div>
+            <div class="rank-track"><div class="rank-fill" style="width:60%"></div></div>
+          </li>
+          <li class="rank-item" data-tip="gemini-2.5-pro · 408M tokens · ¥12,640 · 占比 16.9%">
+            <div class="rank-meta"><span class="rank-name">gemini-2.5-pro</span><span class="rank-value"><b>408M</b> · ¥12,640</span></div>
+            <div class="rank-track"><div class="rank-fill" style="width:40%"></div></div>
+          </li>
+          <li class="rank-item" data-tip="deepseek-v3.2 · 246M tokens · ¥5,860 · 占比 10.2%">
+            <div class="rank-meta"><span class="rank-name">deepseek-v3.2</span><span class="rank-value"><b>246M</b> · ¥5,860</span></div>
+            <div class="rank-track"><div class="rank-fill" style="width:24.1%"></div></div>
+          </li>
+          <li class="rank-item" data-tip="其他 · 124M tokens · ¥3,120 · 占比 5.2%">
+            <div class="rank-meta"><span class="rank-name">其他</span><span class="rank-value"><b>124M</b> · ¥3,120</span></div>
+            <div class="rank-track"><div class="rank-fill" style="width:12.2%"></div></div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel side-card side-growth">
+        <div class="side-head">
+          <h2 class="side-title"><span class="side-index">02</span>近 7 日新增用户</h2>
+          <p class="side-sub">共 <b>850</b> 人</p>
+        </div>
+        <div class="col-chart" aria-label="近 7 日新增用户柱状图">
+          <div class="col-item" data-tip="12/10 · 新增 86 人"><div class="col-bar-wrap"><div class="col-bar" style="height:55.1%"></div></div><span class="col-x">12/10</span></div>
+          <div class="col-item" data-tip="12/11 · 新增 112 人"><div class="col-bar-wrap"><div class="col-bar" style="height:71.8%"></div></div><span class="col-x">12/11</span></div>
+          <div class="col-item" data-tip="12/12 · 新增 98 人"><div class="col-bar-wrap"><div class="col-bar" style="height:62.8%"></div></div><span class="col-x">12/12</span></div>
+          <div class="col-item" data-tip="12/13 · 新增 134 人"><div class="col-bar-wrap"><div class="col-bar" style="height:85.9%"></div></div><span class="col-x">12/13</span></div>
+          <div class="col-item" data-tip="12/14 · 新增 121 人"><div class="col-bar-wrap"><div class="col-bar" style="height:77.6%"></div></div><span class="col-x">12/14</span></div>
+          <div class="col-item" data-tip="12/15 · 新增 156 人（峰值）"><div class="col-bar-wrap"><div class="col-bar" style="height:100%"></div><span class="col-peak-label">156</span></div><span class="col-x">12/15</span></div>
+          <div class="col-item" data-tip="12/16 · 新增 143 人"><div class="col-bar-wrap"><div class="col-bar" style="height:91.7%"></div></div><span class="col-x">12/16</span></div>
+        </div>
+      </div>
+
+      <div class="panel side-card side-channels">
+        <div class="side-head">
+          <h2 class="side-title"><span class="side-index">03</span>渠道健康</h2>
+          <p class="side-sub">近 24h 成功率</p>
+        </div>
+        <ul class="channels">
+          <li class="channel-row" data-tip="OpenAI 主渠道 · 成功率 99.6% · 148,203 次调用">
+            <span class="channel-name">OpenAI 主渠道</span>
+            <div class="channel-meter"><div class="channel-fill" style="width:99.6%"></div></div>
+            <span class="channel-pct">99.6%</span>
+            <span class="channel-state"><span class="status-chip good"><span class="status-dot"></span>正常</span></span>
+          </li>
+          <li class="channel-row" data-tip="Claude 官方 · 成功率 99.8% · 96,420 次调用">
+            <span class="channel-name">Claude 官方</span>
+            <div class="channel-meter"><div class="channel-fill" style="width:99.8%"></div></div>
+            <span class="channel-pct">99.8%</span>
+            <span class="channel-state"><span class="status-chip good"><span class="status-dot"></span>正常</span></span>
+          </li>
+          <li class="channel-row" data-tip="DeepSeek 直连 · 成功率 99.1% · 71,850 次调用">
+            <span class="channel-name">DeepSeek 直连</span>
+            <div class="channel-meter"><div class="channel-fill" style="width:99.1%"></div></div>
+            <span class="channel-pct">99.1%</span>
+            <span class="channel-state"><span class="status-chip good"><span class="status-dot"></span>正常</span></span>
+          </li>
+          <li class="channel-row" data-tip="备用中转池 · 成功率 97.4% · 18,204 次调用">
+            <span class="channel-name">备用中转池</span>
+            <div class="channel-meter"><div class="channel-fill" style="width:97.4%"></div></div>
+            <span class="channel-pct">97.4%</span>
+            <span class="channel-state"><span class="status-chip warn"><span class="status-dot"></span>偏低</span></span>
+          </li>
+        </ul>
+      </div>
+    </aside>
+  </section>
+
+  <div class="note">
+    <span>设计预览 · 示例数据，不代表真实运营数据</span>
+    <span>图表配色已通过色觉无障碍校验</span>
+  </div>
+
+  <div class="chart-tooltip" id="globalTip" role="status" aria-live="polite" style="position:fixed; left:0; top:0; transform: translate(-50%, calc(-100% - 10px));"></div>
+</div>
+
+<script>
+(function () {
+  const fmtInt = (v) => v.toLocaleString('zh-CN');
+  const fmtMoney = (v) => '¥' + v.toLocaleString('zh-CN', { maximumFractionDigits: 0 });
+
+  function dateLabels7() { return ['12/10', '12/11', '12/12', '12/13', '12/14', '12/15', '12/16']; }
+  function dateLabels30() {
+    const out = [];
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(2026, 10, 17 + i);
+      out.push((d.getMonth() + 1) + '/' + d.getDate());
+    }
+    return out;
+  }
+  function wave30(base, pattern) {
+    const out = [];
+    for (let i = 0; i < 30; i++) {
+      const factor = 0.84 + (i / 29) * 0.26 + pattern[i % pattern.length];
+      out.push(Math.round(base * factor));
+    }
+    return out;
+  }
+
+  const TABS = {
+    money: {
+      subtitle: (r) => (r === '7d' ? '近 7 天' : '近 30 天') + ' · 每日充值收入与额度消耗',
+      format: fmtMoney,
+      axisFormat: (v) => v >= 1000 ? '¥' + (v / 1000) + 'k' : '¥' + v,
+      series: [
+        { key: '充值收入', cls: 's0', color: 'var(--series-0)', delta: '12.4%', dir: 'up' },
+        { key: '额度消耗', cls: 's1', color: 'var(--series-1)', delta: '8.1%', dir: 'up' },
+      ],
+      data: {
+        '7d': [
+          [14200, 16800, 15600, 18900, 21400, 19800, 21760],
+          [9800, 11200, 10600, 12800, 14600, 13200, 14030],
+        ],
+        '30d': [
+          wave30(17000, [0, 0.06, -0.04, 0.08, 0.02, -0.05, 0.05, 0.01, -0.02, 0.04]),
+          wave30(11200, [0.02, -0.03, 0.05, 0, 0.04, -0.02, 0.03, -0.04, 0.03, 0]),
+        ],
+      },
+    },
+    token: {
+      subtitle: (r) => (r === '7d' ? '近 7 天' : '近 30 天') + ' · 每日输入与输出 Token',
+      format: (v) => (v >= 1000 ? (v / 1000).toFixed(2) + 'B' : Math.round(v) + 'M'),
+      axisFormat: (v) => (v >= 1000 ? (v / 1000).toFixed(1) + 'B' : Math.round(v) + 'M'),
+      series: [
+        { key: '输入 Token', cls: 's0', color: 'var(--series-0)', delta: '21.3%', dir: 'up' },
+        { key: '输出 Token', cls: 's1', color: 'var(--series-1)', delta: '12.8%', dir: 'up' },
+      ],
+      data: {
+        '7d': [
+          [205, 230, 222, 258, 285, 268, 292],
+          [78, 88, 84, 98, 106, 100, 96],
+        ],
+        '30d': [
+          wave30(250, [0, 0.05, -0.03, 0.07, 0.02, -0.04, 0.05, 0, -0.02, 0.03]),
+          wave30(98, [0.02, -0.03, 0.05, 0, 0.04, -0.02, 0.03, -0.04, 0.03, 0]),
+        ],
+      },
+    },
+    user: {
+      subtitle: (r) => (r === '7d' ? '近 7 天' : '近 30 天') + ' · 每日新增用户',
+      format: (v) => fmtInt(v) + ' 人',
+      axisFormat: (v) => fmtInt(v),
+      series: [
+        { key: '新增用户', cls: 's0', color: 'var(--series-0)', delta: '9.3%', dir: 'up' },
+      ],
+      data: {
+        '7d': [
+          [86, 112, 98, 134, 121, 156, 143],
+        ],
+        '30d': [
+          wave30(118, [0.02, -0.04, 0.06, 0, 0.05, -0.02, 0.04, -0.05, 0.03, 0]),
+        ],
+      },
+    },
+  };
+
+  const KPI_FMT = {
+    int: (v) => Math.round(v).toLocaleString('zh-CN'),
+    money: (v) => '¥' + Math.round(v).toLocaleString('zh-CN'),
+    b: (v) => v.toFixed(2) + 'B',
+    m: (v) => Math.round(v) + 'M',
+  };
+  const KPIS = {
+    today: {
+      newusers: { target: 143, fmt: 'int', delta: '6.7%', dir: 'up', sub: '较昨日 +9 人' },
+      tokens: { target: 388, fmt: 'm', unit: 'tokens', delta: '5.4%', dir: 'up', sub: '输入 292M · 输出 96M' },
+      revenue: { target: 21760, fmt: 'money', unit: '.00', delta: '9.9%', dir: 'up', sub: '12 笔充值订单' },
+      profit: { target: 7730, fmt: 'money', unit: '.00', delta: '17.1%', dir: 'up', sub: '毛利率 35.5%' },
+    },
+    '7d': {
+      users: { target: 12486, fmt: 'int', delta: '8.2%', dir: 'up', sub: '近 7 日新增 850' },
+      tokens: { target: 2.41, fmt: 'b', unit: 'tokens', delta: '18.6%', dir: 'up', sub: '输入 1.76B · 输出 650M' },
+      revenue: { target: 128460, fmt: 'money', unit: '.00', delta: '12.4%', dir: 'up', sub: '386 笔充值订单' },
+      profit: { target: 42230, fmt: 'money', unit: '.00', delta: '16.9%', dir: 'up', sub: '毛利率 32.9%' },
+    },
+    '30d': {
+      users: { target: 12486, fmt: 'int', delta: '22.4%', dir: 'up', sub: '近 30 日新增 3,286' },
+      tokens: { target: 9.86, fmt: 'b', unit: 'tokens', delta: '31.2%', dir: 'up', sub: '输入 7.12B · 输出 2.74B' },
+      revenue: { target: 486200, fmt: 'money', unit: '.00', delta: '16.8%', dir: 'up', sub: '1,542 笔充值订单' },
+      profit: { target: 157300, fmt: 'money', unit: '.00', delta: '24.5%', dir: 'up', sub: '毛利率 32.4%' },
+    },
+  };
+  const kpiCurrent = {};
+  const kpiFrames = {};
+
+  const state = { range: '7d', tab: 'money' };
+  const chartWrap = document.getElementById('chartWrap');
+  const chartTooltip = document.getElementById('chartTooltip');
+  const chartSub = document.getElementById('chartSub');
+  const seriesStats = document.getElementById('seriesStats');
+
+  function buildChart() {
+    const def = TABS[state.tab];
+    const values = def.data[state.range];
+    const labels = state.range === '7d' ? dateLabels7() : dateLabels30();
+    const series = def.series.map((s, i) => ({ ...s, values: values[i] }));
+    return { def, labels, series };
+  }
+
+  function niceScale(maxValue) {
+    const raw = maxValue / 4;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const candidates = [1, 2, 2.5, 5, 10].map((m) => m * p);
+    for (const step of candidates) {
+      const count = Math.ceil(maxValue / step);
+      if (count <= 6) return { step, max: step * count };
+    }
+    return { step: 10 * p, max: 10 * p * Math.ceil(maxValue / (10 * p)) };
+  }
+
+  function smoothPath(pts) {
+    let d = 'M ' + pts[0].x + ' ' + pts[0].y;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const mid = (a.x + b.x) / 2;
+      d += ' C ' + mid + ' ' + a.y + ', ' + mid + ' ' + b.y + ', ' + b.x + ' ' + b.y;
+    }
+    return d;
+  }
+
+  function renderStats(chart) {
+    seriesStats.innerHTML = '';
+    chart.series.forEach((s) => {
+      const total = s.values.reduce((a, b) => a + b, 0);
+      const el = document.createElement('div');
+      el.className = 'series-stat';
+      el.innerHTML =
+        '<span class="series-dot" style="background:' + s.color + ';color:' + s.color + '"></span>' +
+        '<span class="series-stat-name">' + s.key + '</span>' +
+        '<span class="series-stat-value">' + chart.def.format(total) + '</span>' +
+        '<span class="series-stat-delta ' + s.dir + '">' + s.delta + '</span>';
+      seriesStats.appendChild(el);
+    });
+  }
+
+  let currentChart = null;
+
+  function renderChart() {
+    const chart = currentChart;
+    const def = chart.def;
+    const { labels, series } = chart;
+    const W = Math.max(280, Math.round(chartWrap.clientWidth || 800));
+    const H = Math.max(170, Math.round(chartWrap.clientHeight || 400));
+    const M = { top: 14, right: 16, bottom: 26, left: W < 520 ? 48 : 60 };
+    const maxV = Math.max.apply(null, series.flatMap((s) => s.values)) * 1.06;
+    const scale = niceScale(maxV);
+    const tickCount = Math.round(scale.max / scale.step);
+    const innerW = W - M.left - M.right;
+    const innerH = H - M.top - M.bottom;
+    const xAt = (i) => M.left + (innerW * i) / (labels.length - 1);
+    const yAt = (v) => M.top + innerH - (innerH * v) / scale.max;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', '经营趋势图');
+
+    let defs = '<defs>';
+    series.forEach((s, i) => {
+      defs += '<linearGradient id="areaFill' + i + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" class="area-stop-' + i + '-start"/><stop offset="1" class="area-stop-' + i + '-end"/></linearGradient>';
+    });
+    defs += '</defs>';
+
+    let grid = '';
+    for (let i = 0; i <= tickCount; i++) {
+      const val = scale.step * i;
+      const y = yAt(val);
+      grid += '<line class="grid-line" x1="' + M.left + '" x2="' + (W - M.right) + '" y1="' + y + '" y2="' + y + '"/>';
+      grid += '<text class="axis-text" x="' + (M.left - 9) + '" y="' + (y + 3.5) + '" text-anchor="end">' + def.axisFormat(val) + '</text>';
+    }
+
+    const labelStep = state.range === '7d' ? 1 : (W < 560 ? 7 : 5);
+    let xLabels = '';
+    labels.forEach((label, i) => {
+      if (state.range === '30d' && i % labelStep !== 0 && i !== labels.length - 1) return;
+      xLabels += '<text class="axis-text" x="' + xAt(i) + '" y="' + (H - 7) + '" text-anchor="middle">' + label + '</text>';
+    });
+
+    let fills = '';
+    let lines = '';
+    const pointsBySeries = [];
+    series.forEach((s, si) => {
+      const pts = s.values.map((v, i) => ({ x: xAt(i), y: yAt(v) }));
+      pointsBySeries.push(pts);
+      const lineD = smoothPath(pts);
+      const areaD = lineD + ' L ' + pts[pts.length - 1].x + ' ' + (M.top + innerH) + ' L ' + pts[0].x + ' ' + (M.top + innerH) + ' Z';
+      fills += '<path class="area-fill" fill="url(#areaFill' + si + ')" d="' + areaD + '"/>';
+      lines += '<path class="series-line ' + s.cls + '" d="' + lineD + '" pathLength="1" style="animation-delay:' + (si * 0.12) + 's"/>';
+    });
+
+    const avg = series[0].values.reduce((a, b) => a + b, 0) / series[0].values.length;
+    const avgY = yAt(avg);
+    const avgMarkup = '<line class="avg-line" x1="' + M.left + '" x2="' + (W - M.right) + '" y1="' + avgY + '" y2="' + avgY + '"/>' +
+      '<text class="avg-label" x="' + (W - M.right - 2) + '" y="' + (avgY - 6) + '" text-anchor="end">AVG ' + def.format(avg) + '</text>';
+
+    let dots = '<line class="crosshair" id="crosshair" x1="0" x2="0" y1="' + M.top + '" y2="' + (M.top + innerH) + '" style="display:none"/>';
+    if (labels.length <= 10) {
+      series.forEach((s, si) => {
+        pointsBySeries[si].forEach((p) => {
+          dots += '<circle class="data-node ' + s.cls + '" r="2.4" cx="' + p.x + '" cy="' + p.y + '"/>';
+        });
+      });
+    }
+    series.forEach((s, si) => {
+      const lp = pointsBySeries[si][pointsBySeries[si].length - 1];
+      dots += '<circle class="latest-halo ' + s.cls + '" r="6" cx="' + lp.x + '" cy="' + lp.y + '"/>' +
+        '<circle class="latest-dot ' + s.cls + '" r="3.4" cx="' + lp.x + '" cy="' + lp.y + '"/>' +
+        '<circle class="hover-dot-ring" id="ring' + si + '" r="6" cx="-20" cy="-20" style="display:none"/>' +
+        '<circle class="hover-dot ' + s.cls + '" id="dot' + si + '" r="4" cx="-20" cy="-20" style="display:none"/>';
+    });
+
+    svg.innerHTML = defs + '<g>' + grid + '</g>' + fills + lines + avgMarkup + xLabels + dots +
+      '<rect id="hoverOverlay" x="' + M.left + '" y="' + M.top + '" width="' + innerW + '" height="' + innerH + '" fill="transparent" style="cursor:crosshair"/>';
+
+    const oldSvg = chartWrap.querySelector('svg');
+    if (oldSvg) oldSvg.remove();
+    chartWrap.insertBefore(svg, chartTooltip);
+
+    const overlay = svg.querySelector('#hoverOverlay');
+    const cross = svg.querySelector('#crosshair');
+
+    function showAt(index) {
+      cross.style.display = '';
+      cross.setAttribute('x1', xAt(index));
+      cross.setAttribute('x2', xAt(index));
+      let rows = '';
+      series.forEach((s, si) => {
+        const p = pointsBySeries[si][index];
+        const ring = svg.querySelector('#ring' + si);
+        const dot = svg.querySelector('#dot' + si);
+        ring.style.display = '';
+        dot.style.display = '';
+        ring.setAttribute('cx', p.x); ring.setAttribute('cy', p.y);
+        dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+        rows += '<div class="tip-row"><span class="sw" style="background:' + s.color + '"></span>' +
+          '<span>' + s.key + '</span><span class="tv">' + def.format(s.values[index]) + '</span></div>';
+      });
+      chartTooltip.innerHTML = '<div class="tip-date">' + labels[index] + '</div>' + rows;
+      chartTooltip.style.opacity = '1';
+      const readout = document.getElementById('chartReadout');
+      if (readout) readout.textContent = 'X ' + labels[index] + '  ·  Y ' + series.map((s) => def.format(s.values[index])).join(' / ');
+      const wrapRect = chartWrap.getBoundingClientRect();
+      const svgRect = svg.getBoundingClientRect();
+      const scaleX = svgRect.width / W;
+      const px = (svgRect.left - wrapRect.left) + xAt(index) * scaleX;
+      const tipW = chartTooltip.offsetWidth || 170;
+      const left = px + 16 + tipW / 2 > wrapRect.width ? px - 16 - tipW / 2 : px + 16 + tipW / 2;
+      chartTooltip.style.left = Math.max(tipW / 2, Math.min(wrapRect.width - tipW / 2, left)) + 'px';
+      chartTooltip.style.top = Math.max(58, chartTooltip.offsetHeight + 8) + 'px';
+    }
+    function hide() {
+      cross.style.display = 'none';
+      series.forEach((s, si) => {
+        svg.querySelector('#ring' + si).style.display = 'none';
+        svg.querySelector('#dot' + si).style.display = 'none';
+      });
+      chartTooltip.style.opacity = '0';
+      const readout = document.getElementById('chartReadout');
+      if (readout) readout.textContent = 'X -- · Y --';
+    }
+
+    overlay.addEventListener('pointermove', (e) => {
+      const rect = svg.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * W;
+      const ratio = (x - M.left) / innerW;
+      const idx = Math.max(0, Math.min(labels.length - 1, Math.round(ratio * (labels.length - 1))));
+      showAt(idx);
+    });
+    overlay.addEventListener('pointerleave', hide);
+  }
+
+  function renderKpis() {
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const today = KPIS.today;
+    const k = KPIS[state.range];
+    const setDelta = (id, data) => {
+      const el = document.getElementById(id);
+      el.className = 'delta ' + data.dir;
+      el.innerHTML = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="' +
+        (data.dir === 'up' ? 'M6 2.2 10 7.4H2L6 2.2Z' : 'M6 9.8 2 4.6H10L6 9.8Z') +
+        '" fill="currentColor"/></svg>' + data.delta;
+    };
+    const setValue = (id, data) => {
+      const el = document.getElementById(id);
+      const fmt = KPI_FMT[data.fmt];
+      const paint = (v) => {
+        el.innerHTML = fmt(v) + (data.unit ? '<span class="unit">' + data.unit + '</span>' : '');
+      };
+      if (kpiFrames[id]) cancelAnimationFrame(kpiFrames[id]);
+      const to = data.target;
+      const from = kpiCurrent[id] === undefined ? 0 : kpiCurrent[id];
+      if (reduceMotion || from === to) {
+        kpiCurrent[id] = to;
+        paint(to);
+        return;
+      }
+      const started = performance.now();
+      const duration = 680;
+      const tick = (now) => {
+        const progress = Math.min(1, (now - started) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const value = from + (to - from) * eased;
+        kpiCurrent[id] = value;
+        paint(value);
+        if (progress < 1) {
+          kpiFrames[id] = requestAnimationFrame(tick);
+        } else {
+          kpiCurrent[id] = to;
+          paint(to);
+          delete kpiFrames[id];
+        }
+      };
+      kpiFrames[id] = requestAnimationFrame(tick);
+    };
+    const setCell = (prefix, data) => {
+      setValue(prefix, data);
+      setDelta('delta-' + prefix, data);
+      document.getElementById('sub-' + prefix).textContent = data.sub;
+    };
+    setCell('today-newusers', today.newusers);
+    setCell('today-tokens', today.tokens);
+    setCell('today-revenue', today.revenue);
+    setCell('today-profit', today.profit);
+    const totals = [['kpi-users', 'users', k.users], ['kpi-tokens', 'tokens', k.tokens], ['kpi-revenue', 'revenue', k.revenue], ['kpi-profit', 'profit', k.profit]];
+    totals.forEach(([vid, key, data]) => {
+      setValue(vid, data);
+      setDelta('delta-' + key, data);
+      document.getElementById('sub-' + key).textContent = data.sub;
+    });
+  }
+
+  function renderAll() {
+    renderKpis();
+    currentChart = buildChart();
+    chartSub.textContent = currentChart.def.subtitle(state.range);
+    renderStats(currentChart);
+    renderChart();
+  }
+
+  document.querySelectorAll('.segmented button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.range = btn.dataset.range;
+      document.querySelectorAll('.segmented button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderAll();
+    });
+  });
+  document.querySelectorAll('.chart-tabs button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll('.chart-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderAll();
+    });
+  });
+
+  function applyBg(name) {
+    const root = document.documentElement;
+    root.setAttribute('data-bg', name);
+    root.setAttribute('data-theme', name === 'light' ? 'light' : 'dark');
+    document.querySelectorAll('.bg-swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === name)));
+  }
+  document.querySelectorAll('.bg-swatch').forEach((btn) => {
+    btn.addEventListener('click', () => applyBg(btn.dataset.bg));
+  });
+
+  const themeToggle = document.getElementById('themeToggle');
+  themeToggle.addEventListener('click', () => {
+    const root = document.documentElement;
+    const toLight = root.getAttribute('data-theme') !== 'light';
+    applyBg(toLight ? 'light' : 'slate');
+  });
+
+  const globalTip = document.getElementById('globalTip');
+  document.querySelectorAll('[data-tip]').forEach((el) => {
+    el.addEventListener('pointerenter', () => {
+      globalTip.textContent = el.dataset.tip;
+      globalTip.style.opacity = '1';
+    });
+    el.addEventListener('pointermove', (e) => {
+      globalTip.style.left = e.clientX + 'px';
+      globalTip.style.top = e.clientY + 'px';
+    });
+    el.addEventListener('pointerleave', () => {
+      globalTip.style.opacity = '0';
+    });
+  });
+
+  let resizeTimer = null;
+  const scheduleRedraw = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => renderChart(), 100);
+  };
+  window.addEventListener('resize', scheduleRedraw);
+  if (window.ResizeObserver) {
+    new ResizeObserver(scheduleRedraw).observe(chartWrap);
+  }
+
+  (function initParticles() {
+    const canvas = document.getElementById('bgCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let w = 0, h = 0, particles = [], raf = 0;
+    const mouse = { x: -9999, y: -9999 };
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function seed() {
+      const count = Math.min(64, Math.max(28, Math.round((w * h) / 30000)));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.16,
+        vy: (Math.random() - 0.5) * 0.16,
+        r: Math.random() * 1.3 + 0.5,
+        tone: Math.random() < 0.5 ? '125,211,252' : '129,140,248',
+      }));
+    }
+    function step() {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of particles) {
+        if (!reduced) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < -24) p.x = w + 24;
+          if (p.x > w + 24) p.x = -24;
+          if (p.y < -24) p.y = h + 24;
+          if (p.y > h + 24) p.y = -24;
+        }
+      }
+      const linkDist = 125;
+      for (let i = 0; i < particles.length; i++) {
+        const a = particles[i];
+        for (let j = i + 1; j < particles.length; j++) {
+          const b = particles[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < linkDist) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = 'rgba(125,211,252,' + ((1 - dist / linkDist) * 0.16) + ')';
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
+        }
+        const mdx = a.x - mouse.x;
+        const mdy = a.y - mouse.y;
+        const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+        if (mdist < 160) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.strokeStyle = 'rgba(125,211,252,' + ((1 - mdist / 160) * 0.24) + ')';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + a.tone + ',0.62)';
+        ctx.shadowColor = 'rgba(' + a.tone + ',0.9)';
+        ctx.shadowBlur = 7;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      if (!reduced) raf = requestAnimationFrame(step);
+    }
+    resize();
+    seed();
+    window.addEventListener('resize', () => { resize(); seed(); if (reduced) step(); });
+    window.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+    window.addEventListener('pointerleave', () => { mouse.x = -9999; mouse.y = -9999; });
+    step();
+  })();
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function tickClock() {
+    const now = new Date();
+    const stamp = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()) + ' ' +
+      pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+    const clock = document.getElementById('sysClock');
+    const sync = document.getElementById('syncTime');
+    if (clock) clock.textContent = stamp;
+    if (sync) sync.textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds());
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

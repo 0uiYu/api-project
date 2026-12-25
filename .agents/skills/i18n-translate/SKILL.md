@@ -154,17 +154,17 @@ const skipPatterns = [
   /^"default/, /^\/status\//, /^\/your\//, /^example\.com/,
   /^AZURE_/, /^AccessKey/, /^OAuth/, /^Client /, /^Webhook URL/,
   /^API URL$/, /^Well-Known/, /^Worker URL$/, /^Uptime Kuma/,
-  /^New API/, /^Baidu V2$/, /^Zhipu V4$/, /^Quota:$/,
+  /^YuanOne/, /^Baidu V2$/, /^Zhipu V4$/, /^Quota:$/,
 ]
 
 const brandNames = new Set([
   'AIGC2D','Anthropic','API2GPT','Claude','Cloudflare','Cohere','DeepSeek',
   'Discord','DoubaoVideo','FastGPT','Gemini','GitHub','Jimeng','JustSong',
   'LingYiWanWu','LinuxDO','Midjourney','MidjourneyPlus','MiniMax','Mistral',
-  'MokaAI','Moonshot','NewAPI','OhMyGPT','Ollama','OpenAI','OpenAIMax',
+  'MokaAI','Moonshot','YuanOne','OhMyGPT','Ollama','OpenAI','OpenAIMax',
   'OpenRouter','Passkey','Perplexity','Replicate','SiliconFlow',
   'Stripe','Submodel','SunoAPI','Telegram','Tencent','Vertex AI','VolcEngine',
-  'WeChat','Xinference','Xunfei','AI Proxy','One API',
+  'WeChat','Xinference','Xunfei','AI Proxy','YuanOne',
 ])
 
 const locales = ['fr', 'ja', 'ru', 'zh', 'zh-TW', 'vi']

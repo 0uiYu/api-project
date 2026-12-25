@@ -1368,11 +1368,8 @@ func logTaskPluginChannelDecision(c *gin.Context, channel *model.Channel, modelN
 		return
 	}
 	identityMode := "legacy_channel_type"
-	switch channel.Type {
-	case constant.ChannelTypeTaskPlugin:
+	if channel.Type == constant.ChannelTypeTaskPlugin {
 		identityMode = "type59_setting"
-	case constant.ChannelTypeNewAPI:
-		identityMode = "type60_setting"
 	}
 	logger.LogDebug(
 		c,

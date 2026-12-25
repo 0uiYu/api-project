@@ -8,7 +8,7 @@ import {
 
 const defaultSiteSettings: SiteSettings = {
   Notice: '',
-  SystemName: 'Stable API',
+  SystemName: '源一',
   Logo: '',
   Footer: '',
   About: '',

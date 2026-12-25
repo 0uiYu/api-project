@@ -394,10 +394,10 @@ func TestFetchModelsUsesSharedChannelFetchBehavior(t *testing.T) {
 	require.JSONEq(t, `{"success":true,"message":"","data":["claude-sonnet"]}`, recorder.Body.String())
 }
 
-func TestFetchNewAPIModelsUsesOpenAIContract(t *testing.T) {
+func TestFetchUpstreamModelsUsesOpenAIContract(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/v1/models", r.URL.Path)
-		assert.Equal(t, "Bearer new-api-key", r.Header.Get("Authorization"))
+		assert.Equal(t, "Bearer gateway-key", r.Header.Get("Authorization"))
 		w.Header().Set("Content-Type", "application/json")
 		_, err := w.Write([]byte(`{"data":[{"id":"gpt-5"},{"id":" gpt-5-mini "}]}`))
 		assert.NoError(t, err)
@@ -406,8 +406,8 @@ func TestFetchNewAPIModelsUsesOpenAIContract(t *testing.T) {
 
 	baseURL := server.URL
 	channel := &model.Channel{
-		Type:    constant.ChannelTypeNewAPI,
-		Key:     "new-api-key",
+		Type:    constant.ChannelTypeSub2API,
+		Key:     "gateway-key",
 		BaseURL: &baseURL,
 	}
 

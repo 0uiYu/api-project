@@ -22,7 +22,7 @@ func TestClassifyRelayOutcome(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ctx  context.Context
-		err  *types.NewAPIError
+		err  *types.YuanOneError
 		want Outcome
 	}{
 		{"success", context.Background(), nil, OutcomeSuccess},

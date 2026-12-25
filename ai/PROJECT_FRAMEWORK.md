@@ -1,8 +1,8 @@
 # 项目大框架
 
 日期：2026-10-09  
-依据：`D:\doing\new-api` 当前源码，入口是 `main.go`、`router/`、`web/src/`。  
-绝对路径：`D:\doing\new-api\ai\PROJECT_FRAMEWORK.md`
+依据：`D:\doing\yuanone` 当前源码，入口是 `main.go`、`router/`、`web/src/`。  
+绝对路径：`D:\doing\yuanone\ai\PROJECT_FRAMEWORK.md`
 
 ## 整个框架是什么
 

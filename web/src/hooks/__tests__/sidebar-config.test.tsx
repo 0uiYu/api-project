@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, renderHook } from '@testing-library/react'
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { cleanup, render, renderHook, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,6 +15,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 import { useSidebarConfig } from '../use-sidebar-config'
 import { useSidebarData } from '../use-sidebar-data'
+import { useSidebarView } from '../use-sidebar-view'
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', {
@@ -124,6 +132,7 @@ describe('console sidebar entries', () => {
       'Referral Program',
       'Subscription Plans',
       'Profile',
+      'Data Overview',
       'Model Call Analytics',
       'Audit Logs',
       'Channels',
@@ -186,5 +195,78 @@ describe('console sidebar entries', () => {
     expect(titles).not.toContain('Usage Records')
     expect(titles).toContain('API Keys')
     expect(titles).toContain('Models')
+  })
+})
+
+async function renderSidebarView(role: number) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  client.setQueryData(['status'], { SidebarModulesAdmin: '' })
+  useAuthStore.getState().auth.setUser({
+    id: 1,
+    username: 'alice',
+    role,
+  })
+  function SidebarViewProbe() {
+    const { navGroups } = useSidebarView()
+    return (
+      <div>
+        {navGroups.map((group) => (
+          <section key={group.id} data-testid={`group-${group.id}`}>
+            <h2>{group.title}</h2>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.title}>{item.title}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    )
+  }
+  const root = createRootRoute()
+  const index = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    component: SidebarViewProbe,
+  })
+  const router = createRouter({
+    routeTree: root.addChildren([index]),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  await router.load()
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
+}
+
+describe('sidebar view by role', () => {
+  it('admin sees only the admin console and not the user console menu', async () => {
+    await renderSidebarView(10)
+    const adminGroup = await screen.findByTestId('group-admin')
+    expect(screen.queryByTestId('group-general')).not.toBeInTheDocument()
+    expect(adminGroup).toHaveTextContent('Channels')
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
+    expect(screen.queryByText('API Keys')).not.toBeInTheDocument()
+    expect(screen.queryByText('Profile')).not.toBeInTheDocument()
+  })
+
+  it('super admin sees data overview inside the admin console only', async () => {
+    await renderSidebarView(100)
+    const adminGroup = await screen.findByTestId('group-admin')
+    expect(screen.queryByTestId('group-general')).not.toBeInTheDocument()
+    expect(within(adminGroup).getByText('Data Overview')).toBeInTheDocument()
+    expect(within(adminGroup).getByText('System Settings')).toBeInTheDocument()
+  })
+
+  it('regular user still sees the user console and not the admin console', async () => {
+    await renderSidebarView(1)
+    const generalGroup = await screen.findByTestId('group-general')
+    expect(generalGroup).toHaveTextContent('Dashboard')
+    expect(generalGroup).toHaveTextContent('API Keys')
+    expect(screen.queryByTestId('group-admin')).not.toBeInTheDocument()
   })
 })
