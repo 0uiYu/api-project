@@ -16,16 +16,21 @@ var opsReports sync.Map
 var opsFlight singleflight.Group
 
 type cachedOps struct {
-	Until time.Time
-	Value any
+	Until  time.Time
+	Loaded time.Time
+	Value  any
 }
 
 func opsRespond(c *gin.Context, key string, ttl time.Duration, load func(context.Context) (any, error)) {
 	c.Header("Cache-Control", "private, no-store")
+	manual := c.Query("refresh") == "1"
 	value, err, _ := opsFlight.Do(key, func() (any, error) {
 		now := time.Now()
 		if v, ok := opsReports.Load(key); ok && now.Before(v.(cachedOps).Until) {
-			return v.(cachedOps).Value, nil
+			// Reuse very recent results to coalesce rapid clicks across admin tabs.
+			if !manual || now.Sub(v.(cachedOps).Loaded) < 3*time.Second {
+				return v.(cachedOps).Value, nil
+			}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -37,7 +42,7 @@ func opsRespond(c *gin.Context, key string, ttl time.Duration, load func(context
 				}
 				return true
 			})
-			opsReports.Store(key, cachedOps{now.Add(ttl), result})
+			opsReports.Store(key, cachedOps{Until: now.Add(ttl), Loaded: now, Value: result})
 		}
 		return result, err
 	})
