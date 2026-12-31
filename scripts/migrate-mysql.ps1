@@ -1,4 +1,5 @@
-param([switch]$Production)
+param([switch]$Production, [switch]$FreshTarget)
+if ($Production -and $FreshTarget) { throw 'FreshTarget is for local development only' }
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $file = 'docker-compose.dev.yml'
@@ -47,12 +48,21 @@ try {
     Invoke-Docker exec $pg pg_isready -U root -d new-api
     Invoke-Stack --profile migration config --quiet
     Invoke-Stack --profile migration build copy-db
-    if (!$Production) { Invoke-Stack build new-api }
+
     # A failed health check can leave an initialized volume. MySQL only
     # applies MYSQL_PASSWORD during the first initialization.
     $existing = @(Invoke-Stack ps -a -q mysql)
     if ($existing.Count -gt 1) { throw 'Ambiguous MySQL target' }
-    if ($existing.Count -eq 1) {
+    if ($FreshTarget) {
+        # Never reset accounts or remove the previous MySQL volume.
+        if ((Test-Path Env:DEV_MYSQL_VOLUME) -or ((Test-Path .env) -and (Select-String -Quiet -Path .env -Pattern '^\s*(export\s+)?DEV_MYSQL_VOLUME\s*='))) {
+            throw 'A target volume is already configured. Check .env before retrying.'
+        }
+        $env:DEV_MYSQL_VOLUME = "$($project)_dev_mysql_" + [guid]::NewGuid().ToString('N')
+        $line += [Environment]::NewLine + "DEV_MYSQL_VOLUME=$env:DEV_MYSQL_VOLUME"
+        [IO.File]::WriteAllText("$dir/mysql.env", $line)
+        Write-Host "New MySQL volume: $env:DEV_MYSQL_VOLUME"
+    } elseif ($existing.Count -eq 1) {
         $target = (Invoke-Docker inspect $existing[0] | ConvertFrom-Json)[0]
         $passwordEntry = @($target.Config.Env | Where-Object { $_ -cmatch '^MYSQL_PASSWORD=[a-f0-9]{64}$' })
         if ($passwordEntry.Count -ne 1) { throw 'Unexpected existing MySQL credentials. No data changed.' }
@@ -62,6 +72,7 @@ try {
         [IO.File]::WriteAllText("$dir/mysql.env", $line)
     }
     Invoke-Stack up -d --wait mysql
+    if (!$Production) { Invoke-Stack build new-api }
     Invoke-Stack --profile migration run --rm --no-deps -e "COPY_MARKER=$marker" copy-db prepare
     # No published ports, shared data mount or Redis connection for schema setup.
     $network = (Invoke-Docker inspect $pg | ConvertFrom-Json)[0].NetworkSettings.Networks.PSObject.Properties.Name |
@@ -105,5 +116,8 @@ try {
     throw 'Data committed. Check new-api startup before allowing traffic.'
 } finally {
     if ($resume) { Invoke-Docker start $app }
+    if ($FreshTarget -and (Test-Path Env:DEV_MYSQL_VOLUME) -and $line.Contains('DEV_MYSQL_VOLUME=')) {
+        Remove-Item Env:DEV_MYSQL_VOLUME
+    }
     Remove-Item "Env:$key" -ErrorAction SilentlyContinue
 }
