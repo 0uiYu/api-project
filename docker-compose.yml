@@ -73,7 +73,7 @@ services:
     networks:
       - new-api-network
     healthcheck:
-      test: ["CMD-SHELL", 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h127.0.0.1 -uapi new-api -e "SELECT 1"']
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -uapi new-api -e "SELECT 1"']
       interval: 5s
       timeout: 5s
       retries: 30
