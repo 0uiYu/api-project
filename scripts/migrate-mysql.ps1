@@ -48,6 +48,19 @@ try {
     Invoke-Stack --profile migration config --quiet
     Invoke-Stack --profile migration build copy-db
     if (!$Production) { Invoke-Stack build new-api }
+    # A failed health check can leave an initialized volume. MySQL only
+    # applies MYSQL_PASSWORD during the first initialization.
+    $existing = @(Invoke-Stack ps -a -q mysql)
+    if ($existing.Count -gt 1) { throw 'Ambiguous MySQL target' }
+    if ($existing.Count -eq 1) {
+        $target = (Invoke-Docker inspect $existing[0] | ConvertFrom-Json)[0]
+        $passwordEntry = @($target.Config.Env | Where-Object { $_ -cmatch '^MYSQL_PASSWORD=[a-f0-9]{64}$' })
+        if ($passwordEntry.Count -ne 1) { throw 'Unexpected existing MySQL credentials. No data changed.' }
+        $secret = $passwordEntry[0].Substring('MYSQL_PASSWORD='.Length)
+        Set-Item "Env:$key" $secret
+        $line = "$key=$secret"
+        [IO.File]::WriteAllText("$dir/mysql.env", $line)
+    }
     Invoke-Stack up -d --wait mysql
     Invoke-Stack --profile migration run --rm --no-deps -e "COPY_MARKER=$marker" copy-db prepare
     # No published ports, shared data mount or Redis connection for schema setup.
