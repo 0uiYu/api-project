@@ -1,499 +1,1016 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
-  Activity,
-  AlertTriangle,
-  Maximize2,
-  Minimize2,
-  RefreshCw,
-  type LucideIcon,
-} from 'lucide-react'
-import { useRef, useState } from 'react'
+  Fragment,
+  isValidElement,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { SectionPageLayout } from '@/components/layout'
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import { formatNumber as num } from '@/lib/format'
+
+import { HeadlineNumber, Spark, Trend } from './operations-charts'
 import {
-  OperationsAuxiliaryPanels,
-  TaskHealthPanel,
-} from '@/features/dashboard/components/overview/operations-auxiliary-panels'
-import { getPerfMetricsSummary } from '@/features/performance-metrics/api'
-import { toIntlLocale } from '@/i18n/languages'
-import { api } from '@/lib/api'
-import { formatNumber, formatQuota } from '@/lib/format'
+  useOperations,
+  type Report,
+  type Growth,
+  type Live,
+  type Funding,
+  type Period,
+  dayKey,
+  values,
+  costs,
+  money,
+  purchased,
+  percent,
+  margin,
+} from './operations-data'
+import { inks } from './operations-palette'
 
-type Usage = {
-  total_user_quota?: number
-  total_users?: number
-  users_with_balance?: number
-  top_up_amount?: number
-  today_top_up_amount?: number
-  requests: number
-  successful_requests: number
-  failed_requests: number
-  input_tokens: number
-  output_tokens: number
-  cache_read_tokens: number
-  cache_write_tokens: number
-  charged_quota: number
-  average_latency_seconds: number
-  reference_cost_usd: number
-  reference_profit_usd: number
-  cost_available_requests: number
-}
+import './operations.css'
 
-type Operations = {
-  models: Array<{ model_name: string; quota: number }>
-  channels: Array<{
-    channel_name: string
-    requests: number
-    failed_requests: number
-    success_rate: number
-    average_latency_seconds: number
-  }>
-  statuses: Array<{ status: string; count: number }>
-  redemptions: { total: number; enabled: number; used: number }
-  tasks: {
-    total: number
-    running: number
-    succeeded: number
-    failed: number
-    stuck: number
-  }
-}
-
-type Trend = {
-  timestamp: number
-  requests: number
-  top_up_amount: number
-  reference_profit_usd: number
-}
-
-const RANGES = [1, 6, 24, 72, 168]
-
-const EMPTY_TASK_USAGE = {
-  total: 0,
-  running: 0,
-  succeeded: 0,
-  failed: 0,
-  stuck: 0,
-}
-
-const FINANCE_CARD_COLORS: Record<string, string> = {
-  gold: 'border-amber-500/40 bg-gradient-to-br from-amber-500/20 via-amber-500/10 to-background',
-  green:
-    'border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 to-background',
-  blue: 'border-sky-500/30 bg-gradient-to-br from-sky-500/15 to-background',
-}
-
-/** Intraday ranges stay in hours; longer ranges read better in days. */
-function rangeLabel(hours: number) {
-  return hours < 24 ? `${hours}h` : `${hours / 24}d`
-}
-
-function money(value: number | undefined, digits = 2) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
-  return `$${value.toFixed(digits)}`
-}
-
-export function AdminOverviewDashboard() {
-  const { t, i18n } = useTranslation()
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-  const [hours, setHours] = useState(24)
-  const [fullscreen, setFullscreen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  const usageQuery = useQuery({
-    queryKey: ['admin-operations-usage', hours],
-    queryFn: async () =>
-      (
-        await api.get<{ data: Usage }>(
-          `/api/admin/analytics/usage-summary?hours=${hours}`
-        )
-      ).data.data,
-    staleTime: 60000,
-  })
-  const operationsQuery = useQuery({
-    queryKey: ['admin-operations-overview', hours],
-    queryFn: async () =>
-      (
-        await api.get<{ data: Operations }>(
-          `/api/admin/analytics/operations-overview?hours=${hours}`
-        )
-      ).data.data,
-    staleTime: 60000,
-    retry: false,
-    meta: { errorToast: false },
-  })
-  const trendQuery = useQuery({
-    queryKey: ['admin-operations-trend', hours],
-    queryFn: async () =>
-      (
-        await api.get<{ data: Trend[] }>(
-          `/api/admin/analytics/operations-trend?hours=${hours}`
-        )
-      ).data.data,
-    staleTime: 60000,
-    retry: false,
-    meta: { errorToast: false },
-  })
-  const performanceQuery = useQuery({
-    queryKey: ['admin-operations-performance', hours],
-    queryFn: () => getPerfMetricsSummary(hours),
-    staleTime: 60000,
-  })
-  const channelQuery = useQuery({
-    queryKey: ['admin-operations-channels'],
-    queryFn: async () =>
-      (
-        await api.get<{
-          data: Array<{ id: number; name: string; status: number }>
-        }>('/api/channel-status')
-      ).data.data ?? [],
-    staleTime: 60000,
-  })
-
-  const usage = usageQuery.data
-  const operations = operationsQuery.data
-  const channels = channelQuery.data ?? []
-  const unhealthy = channels.filter((item) => item.status !== 1).length
-  const ranking =
-    operations?.models?.map(
-      (item) => [item.model_name, item.quota] as [string, number]
-    ) ?? []
-
-  // Settled log totals win; the sampled performance summary only fills in
-  // while the log aggregate is unavailable.
-  let successRate = '—'
-  if (usage) {
-    const rate = (
-      (usage.successful_requests / Math.max(usage.requests, 1)) *
-      100
-    ).toFixed(2)
-    successRate = `${rate}%`
-  } else {
-    const sampled = performanceQuery.data?.data.summary?.success_rate
-    if (typeof sampled === 'number') {
-      successRate = `${(sampled * 100).toFixed(2)}%`
+function Delta({
+  current,
+  previous,
+  label,
+  inverse = false,
+}: {
+  current?: number | null
+  previous?: number | null
+  label: string
+  inverse?: boolean
+}) {
+  const change =
+    current != null && previous != null && previous !== 0
+      ? (current - previous) / Math.abs(previous)
+      : null
+  let tone = 'muted',
+    sign = ''
+  if (change != null) {
+    tone = change * (inverse ? -1 : 1) < 0 ? 'red' : 'green'
+    if (change > 0) {
+      sign = '↑ '
+    }
+    if (change < 0) {
+      sign = '↓ '
     }
   }
-
-  const metrics: Array<{
-    label: string
-    value: string
-    icon: LucideIcon
-    tone: IconBadgeTone
-  }> = [
-    {
-      label: t('Requests'),
-      value: usage ? formatNumber(usage.requests, locale) : '—',
-      icon: Activity,
-      tone: 'info',
-    },
-    {
-      label: t('Success rate'),
-      value: successRate,
-      icon: Activity,
-      tone: 'success',
-    },
-    {
-      label: t('Average latency'),
-      value: usage ? `${usage.average_latency_seconds.toFixed(2)}s` : '—',
-      icon: Activity,
-      tone: 'warning',
-    },
-    {
-      label: t('Input tokens'),
-      value: usage ? formatNumber(usage.input_tokens, locale) : '—',
-      icon: Activity,
-      tone: 'chart-4',
-    },
-    {
-      label: t('Output tokens'),
-      value: usage ? formatNumber(usage.output_tokens, locale) : '—',
-      icon: Activity,
-      tone: 'chart-4',
-    },
-    {
-      label: t('Failed requests'),
-      value: usage ? formatNumber(usage.failed_requests, locale) : '—',
-      icon: AlertTriangle,
-      tone: 'warning',
-    },
-  ]
-
-  const billingTotal = usage
-    ? usage.reference_profit_usd + usage.reference_cost_usd
-    : 0
-  const profitMargin =
-    usage && billingTotal > 0
-      ? `${((usage.reference_profit_usd / billingTotal) * 100).toFixed(1)}%`
-      : '—'
-
-  const recentTrend = (trendQuery.data ?? []).slice(-4)
-
-  const refresh = () =>
-    void Promise.all([
-      usageQuery.refetch(),
-      operationsQuery.refetch(),
-      trendQuery.refetch(),
-      performanceQuery.refetch(),
-      channelQuery.refetch(),
-    ])
-
-  const toggleFullscreen = async () => {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-    } else {
-      await rootRef.current?.requestFullscreen()
-    }
-    setFullscreen(Boolean(document.fullscreenElement))
-  }
-
   return (
-    <div
-      ref={rootRef}
-      className={
-        fullscreen ? 'bg-background min-h-screen overflow-auto p-4 sm:p-6' : ''
-      }
-    >
-      <SectionPageLayout>
-        <SectionPageLayout.Title>
-          {t('Operations Overview')}
-        </SectionPageLayout.Title>
-        <SectionPageLayout.Content>
-          <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
-            <div>
-              <div className='text-muted-foreground text-xs tracking-[.16em] uppercase'>
-                Stable API / Control Center
-              </div>
-              <div className='text-muted-foreground mt-1 text-sm'>
-                {t('Operational data for the selected time range')}
-              </div>
-            </div>
-            <div className='flex gap-2'>
-              <select
-                aria-label={t('Time range')}
-                value={hours}
-                onChange={(event) => setHours(Number(event.target.value))}
-                className='bg-background h-9 rounded-lg border px-3 text-xs'
-              >
-                {RANGES.map((value) => (
-                  <option key={value} value={value}>
-                    {rangeLabel(value)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type='button'
-                onClick={refresh}
-                className='inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs'
-              >
-                <RefreshCw className='size-3.5' />
-                {t('Refresh')}
-              </button>
-              <button
-                type='button'
-                onClick={() => void toggleFullscreen()}
-                className='inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs'
-              >
-                {fullscreen ? (
-                  <Minimize2 className='size-3.5' />
-                ) : (
-                  <Maximize2 className='size-3.5' />
-                )}
-                {fullscreen ? t('Exit fullscreen') : t('Fullscreen')}
-              </button>
-            </div>
-          </div>
-
-          {unhealthy > 0 && (
-            <div className='mb-4 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm'>
-              <AlertTriangle className='size-4 text-red-500' />
-              <b>
-                {unhealthy} {t('unhealthy')}
-              </b>
-              <span className='text-muted-foreground'>
-                {t('channels require attention')}
-              </span>
-            </div>
-          )}
-
-          <div className='grid gap-4 lg:grid-cols-[1.25fr_1fr_1fr]'>
-            <FinanceCard
-              tone='gold'
-              title={t('Total user quota')}
-              value={
-                usage?.total_user_quota != null
-                  ? formatQuota(usage.total_user_quota)
-                  : '—'
-              }
-              subtitle={t('Current balance held by all users')}
-              meta={`${t('Users with balance')}: ${usage?.users_with_balance ?? '—'}`}
-              extra={`${t('Total users')}: ${usage?.total_users ?? '—'}`}
-            />
-            <FinanceCard
-              tone='green'
-              title={t('User charges')}
-              value={usage ? formatQuota(usage.charged_quota) : '—'}
-              subtitle={t('Selected time range')}
-              meta={`${t('Today top-up amount')}: ${money(usage?.today_top_up_amount)}`}
-              extra={`${t('Top-up amount in selected range')}: ${money(usage?.top_up_amount)}`}
-            />
-            <FinanceCard
-              tone='blue'
-              title={t('Reference profit')}
-              value={
-                usage && usage.cost_available_requests > 0
-                  ? money(usage.reference_profit_usd, 4)
-                  : '—'
-              }
-              subtitle={t('Estimated from configured reference prices')}
-              meta={`${t('Reference upstream cost')}: ${money(usage?.reference_cost_usd, 4)}`}
-              extra={`${t('Profit margin')}: ${profitMargin}`}
-            />
-          </div>
-
-          <div className='mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6'>
-            {metrics.map((metric) => (
-              <div
-                key={metric.label}
-                className='bg-card/70 rounded-xl border p-4'
-              >
-                <div className='flex items-center gap-2'>
-                  <IconBadge tone={metric.tone} size='sm'>
-                    <metric.icon />
-                  </IconBadge>
-                  <span className='text-muted-foreground text-xs'>
-                    {metric.label}
-                  </span>
-                </div>
-                <div className='mt-3 font-mono text-2xl font-semibold tabular-nums'>
-                  {metric.value}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className='mt-4 rounded-xl border p-4'>
-            <div className='flex items-center justify-between'>
-              <h3 className='font-semibold'>{t('Financial trend')}</h3>
-              <span className='text-muted-foreground text-xs'>
-                {t('Hourly aggregation')}
-              </span>
-            </div>
-            <div className='mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4'>
-              {recentTrend.map((point) => (
-                <div
-                  key={point.timestamp}
-                  className='bg-muted/40 rounded-lg p-3 text-xs'
-                >
-                  <div className='text-muted-foreground'>
-                    {new Date(point.timestamp * 1000).toLocaleTimeString(
-                      locale,
-                      { hour: '2-digit', minute: '2-digit' }
-                    )}
-                  </div>
-                  <div className='mt-2 font-mono'>
-                    {t('Requests')}: {formatNumber(point.requests, locale)}
-                  </div>
-                  <div className='font-mono text-emerald-600'>
-                    {t('Top-up')}: {`$${point.top_up_amount.toFixed(2)}`}
-                  </div>
-                  <div className='font-mono text-sky-600'>
-                    {t('Reference profit')}:{' '}
-                    {`$${point.reference_profit_usd.toFixed(4)}`}
-                  </div>
-                </div>
+    <span className='delta'>
+      <small>{label}</small>
+      <b className={tone}>
+        {change == null ? '—' : sign + percent(Math.abs(change))}
+      </b>
+    </span>
+  )
+}
+function Table({
+  headers,
+  rows,
+  empty,
+}: {
+  headers: string[]
+  rows: ReactNode[][]
+  empty: string
+}) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          {headers.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length ? (
+          rows.map((row) => (
+            <tr key={isValidElement(row[0]) ? row[0].key : String(row[0])}>
+              {row.map((v, j) => (
+                <td key={headers[j]}>{v}</td>
               ))}
-            </div>
-          </div>
-
-          <div className='mt-4 grid gap-4 lg:grid-cols-2'>
-            <RankPanel
-              title={t('Top models by consumption')}
-              hours={hours}
-              items={ranking}
-            />
-            <TaskHealthPanel tasks={operations?.tasks ?? EMPTY_TASK_USAGE} />
-          </div>
-          <OperationsAuxiliaryPanels
-            channels={operations?.channels ?? []}
-            statuses={operations?.statuses ?? []}
-            redemptions={
-              operations?.redemptions ?? { total: 0, enabled: 0, used: 0 }
-            }
-          />
-        </SectionPageLayout.Content>
-      </SectionPageLayout>
+            </tr>
+          ))
+        ) : (
+          <tr>
+            <td colSpan={headers.length}>{empty}</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  )
+}
+function Bar({
+  name,
+  value,
+  max = 100,
+  description,
+  index,
+}: {
+  name: string
+  value?: number
+  max?: number
+  description?: string
+  index: number
+}) {
+  return (
+    <div className='rank'>
+      <div className='row'>
+        {name}
+        <b>{description ?? (value == null ? '—' : percent(value / 100))}</b>
+      </div>
+      <div className='track'>
+        <div
+          style={{
+            width: `${Math.min(100, ((value || 0) * 100) / (max || 1))}%`,
+            background: inks[index],
+          }}
+        />
+      </div>
     </div>
   )
 }
-
-function FinanceCard(props: {
-  tone: keyof typeof FINANCE_CARD_COLORS
-  title: string
-  value: string
-  subtitle: string
-  meta: string
-  extra: string
-}) {
-  return (
-    <article
-      className={`rounded-2xl border p-6 shadow-lg ${FINANCE_CARD_COLORS[props.tone]}`}
-    >
-      <h2 className='text-sm font-semibold'>{props.title}</h2>
-      <div className='mt-4 font-mono text-4xl font-bold tracking-tight tabular-nums'>
-        {props.value}
-      </div>
-      <div className='text-muted-foreground mt-3 text-xs'>{props.subtitle}</div>
-      <div className='mt-5 flex justify-between gap-3 text-xs'>
-        <span>{props.meta}</span>
-        <span>{props.extra}</span>
-      </div>
-    </article>
-  )
+function DashboardClock({ onDay }: { onDay: (day: string) => void }) {
+  const [stamp, setStamp] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setStamp(Date.now())
+      onDay(dayKey())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [onDay])
+  return <time>{new Date(stamp + 28800000).toISOString().slice(11, 19)}</time>
 }
-
-function RankPanel(props: {
-  title: string
-  hours: number
-  items: Array<[string, number]>
-}) {
-  const { t } = useTranslation()
-  const max = props.items[0]?.[1] || 1
-  return (
-    <div className='rounded-xl border p-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <h3 className='font-semibold'>{props.title}</h3>
+export function AdminOverviewDashboard() {
+  const { i18n } = useTranslation()
+  const zh = i18n.language.startsWith('zh')
+  const l = (cn: string, en: string) => (zh ? cn : en)
+  const root = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [theme, setTheme] = useState(() =>
+    localStorage.getItem('operations-theme') === 'indigo' ? 'indigo' : 'mist'
+  )
+  const [today, setToday] = useState(() => dayKey())
+  const [wall, setWall] = useState(false)
+  const [period, setPeriod] = useState(0)
+  const [custom, setCustom] = useState<Period>({ from: dayKey(-6), to: today })
+  const [speed, setSpeed] = useState(5)
+  const [sort, setSort] = useState(0)
+  const [attention, setAttention] = useState(false)
+  const [detail, setDetail] = useState('')
+  const [dateError, setDateError] = useState(false)
+  const bounds =
+    period === 4
+      ? custom
+      : {
+          from: dayKey([0, -1, -6, -29][period]),
+          to: period === 1 ? dayKey(-1) : today,
+        }
+  const report = useOperations<Report>('operations', 60000, bounds)
+  const growth = useOperations<Growth>('user-growth', 60000)
+  const funding = useOperations<Funding>('funding', 60000)
+  const live = useOperations<Live>('realtime', speed * 1000)
+  const queries = [report, growth, funding, live]
+  const r = report.data,
+    g = growth.data,
+    f = funding.data,
+    v = live.data
+  const reference = !purchased(r?.Current)
+  const costLabel = reference
+    ? l('参考成本', 'Reference cost')
+    : l('采购成本', 'Purchase cost')
+  const profitLabel = reference
+    ? l('参考毛利润', 'Reference profit')
+    : l('毛利润', 'Gross profit')
+  const labels = [
+    profitLabel,
+    l('充值到账额度', 'Top-up credits'),
+    l('用户消费', 'Usage'),
+    costLabel,
+    r?.ErrorsEnabled
+      ? l('请求日志数', 'Request logs')
+      : l('消费记录数', 'Usage records'),
+  ]
+  const periods = [
+    l('今日', 'Today'),
+    l('昨日', 'Yesterday'),
+    l('近 7 天', '7 days'),
+    l('近 30 天', '30 days'),
+    l('自定义', 'Custom'),
+  ]
+  const empty = l('暂无数据', 'No data')
+  const compare = l('较昨日同期', 'vs yesterday')
+  const totals = r ? values(r.Current, r.Unit, reference, r.ErrorsEnabled) : []
+  const previous = r
+    ? values(r.Previous, r.Unit, reference, r.ErrorsEnabled)
+    : []
+  const trend =
+    r?.Trend.map((p) => values(p, r.Unit, reference, r.ErrorsEnabled)) ?? []
+  const shares = r ? margin(r.Current, r.Unit, reference) : null
+  const current = r?.Current
+  const extra = [
+    l('毛利率 ', 'Margin ') + percent(shares),
+    l('成功订单 ', 'Orders ') +
+      (r ? num(r.Payments?.reduce((s, p) => s + p.Orders, 0) ?? 0) : '—'),
+    l('退款记录 ', 'Refund records ') + num(current?.Refunds),
+    l('成本覆盖率 ', 'Cost coverage ') +
+      percent(
+        current?.Calls
+          ? (reference ? current.Known : current.Purchased) / current.Calls
+          : null
+      ),
+    r?.ErrorsEnabled
+      ? l('错误记录 ', 'Errors ') + num(current?.Failures)
+      : l('未启用错误日志', 'Error logging off'),
+  ]
+  const title = l('智能运营中心', 'Operations Center')
+  const open = (key: string) => {
+    setDetail(key)
+    setDateError(false)
+    dialog.current?.showModal()
+  }
+  useEffect(() => {
+    const sync = () => setWall(document.fullscreenElement === root.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const logs = (model?: string, username?: string, channel?: number) => (
+    <Link
+      to='/usage-logs/$section'
+      params={{ section: 'common' }}
+      search={{
+        model,
+        username,
+        channel: channel?.toString(),
+        startTime: r && r.Start * 1000,
+        endTime: r && (r.End - 1) * 1000,
+      }}
+    >
+      {l('查看日志', 'Logs')} ↗
+    </Link>
+  )
+  const models = (r?.Models ?? []).map((m) => {
+    const cost = costs(m, reference),
+      amount = m.Quota / (r?.Unit || 1)
+    return {
+      ...m,
+      cost,
+      amount,
+      profit: cost == null ? null : amount - cost,
+      rate: margin(m, r?.Unit || 1, reference),
+    }
+  })
+  const score = (m: (typeof models)[number]) =>
+    [m.profit, m.Calls, m.rate][sort] ?? -Infinity
+  models.sort((a, b) => score(b) - score(a))
+  const modelTable = (
+    <Table
+      empty={empty}
+      headers={[
+        l('模型', 'Model'),
+        l('调用', 'Calls'),
+        l('消费', 'Usage'),
+        costLabel,
+        profitLabel,
+        l('毛利率', 'Margin'),
+      ]}
+      rows={models.slice(0, detail === 'models' ? 100 : 6).map((m) => [
         <Link
-          to='/dashboard/$section'
-          params={{ section: 'models' }}
-          search={{ hours: props.hours }}
-          className='text-muted-foreground hover:text-foreground shrink-0 text-xs underline-offset-4 hover:underline'
+          key={m.Label}
+          to='/usage-logs/$section'
+          params={{ section: 'common' }}
+          search={{
+            model: m.Label,
+            startTime: r && r.Start * 1000,
+            endTime: r && (r.End - 1) * 1000,
+          }}
         >
-          {t('View model analytics')}
+          {m.Label || '—'}
+        </Link>,
+        num(m.Calls),
+        money(m.amount),
+        money(m.cost),
+        <span
+          key='profit'
+          className={m.profit != null && m.profit < 0 ? 'red' : 'green'}
+        >
+          {money(m.profit)}
+        </span>,
+        percent(m.rate),
+      ])}
+    />
+  )
+  const channelLogs = new Map(r?.Channels?.map((c) => [c.Entity, c]))
+  const channels = (f?.Channels ?? []).map((c) => {
+    const logs = channelLogs.get(c.Id)
+    const fresh =
+      c.BalanceUpdatedTime > 0 &&
+      Date.now() / 1000 - c.BalanceUpdatedTime < 86400
+    let status: string | null = null
+    if (c.Status !== 1) {
+      status = l('已停用', 'Disabled')
+    } else if (!fresh) {
+      status = l('余额待更新', 'Balance stale')
+    } else if (c.Balance <= 0) {
+      status = l('余额不足', 'Low balance')
+    } else if (c.ResponseTime > 3000) {
+      status = l('响应慢', 'Slow')
+    }
+
+    return { ...c, fresh, status, logs }
+  })
+  const enabled = channels.filter((c) => c.Status === 1)
+  const balance =
+    enabled.length && enabled.every((c) => c.fresh)
+      ? enabled.reduce((a, c) => a + c.Balance, 0)
+      : null
+  const weekRef = !purchased(f?.Week)
+  const week = f && f.Week.Calls ? costs(f.Week, weekRef) : null
+  const liability = f ? f.Outstanding / f.Unit : null
+  const expected =
+    f && week != null && f.Week.Quota > 0
+      ? (f.Outstanding * week) / f.Week.Quota
+      : null
+  const cover = balance != null && expected ? balance / expected : null
+  const alerts: ReactNode[] = []
+  for (const m of models) {
+    if (m.profit != null && m.profit < 0) {
+      alerts.push(
+        <Fragment key={`model-${m.Label}`}>
+          {m.Label} · {profitLabel} {money(m.profit)} {logs(m.Label)}
+        </Fragment>
+      )
+    }
+  }
+  for (const c of channels) {
+    if (c.Status === 3 || (c.Status === 1 && c.status && c.fresh)) {
+      alerts.push(
+        <Link key={c.Id} to='/channels' search={{ filter: c.Name }}>
+          {c.Name} · {c.status} ↗
         </Link>
-      </div>
-      <div className='mt-3 space-y-4'>
-        {props.items.length === 0 && (
-          <span className='text-muted-foreground text-sm'>{t('No data')}</span>
-        )}
-        {props.items.slice(0, 6).map(([name, value]) => (
-          <div key={name}>
-            <div className='flex justify-between text-xs'>
-              <span>{name}</span>
-              <span className='font-mono'>{formatQuota(value)}</span>
+      )
+    }
+  }
+  if (f?.Stuck) {
+    alerts.push(
+      <Link key='tasks' to='/usage-logs/$section' params={{ section: 'task' }}>
+        {l('超时任务', 'Overdue tasks')} · {f.Stuck} ↗
+      </Link>
+    )
+  }
+  if (v && v.Calls >= 10 && v.Failures / v.Calls > 0.05) {
+    alerts.push(
+      <Fragment key='failures'>
+        {l('近一分钟失败率', 'Failure rate')} {percent(v.Failures / v.Calls)}{' '}
+        {logs()}
+      </Fragment>
+    )
+  }
+  const errorLabels = [
+    l('经营数据', 'Operations'),
+    l('用户增长', 'User growth'),
+    l('资金与渠道', 'Channels'),
+    l('实时监控', 'Live'),
+  ]
+  let connection = v?.Cluster
+    ? l('集群', 'Cluster')
+    : l('当前节点', 'Local node')
+  if (live.isError) {
+    connection = l('连接异常', 'Offline')
+  }
+  if (!speed) {
+    connection = l('已暂停', 'Paused')
+  }
+  let runway = l('缺少成本数据', 'Missing cost data')
+  if (balance == null) {
+    runway = l('余额数据不完整', 'Incomplete balances')
+  } else if (week) {
+    runway =
+      l('预计可用 ', 'Runway ') + num((balance * 7) / week) + l(' 天', ' days')
+  }
+  return (
+    <div
+      className={`ops-board${wall ? ' wall' : ''}`}
+      ref={root}
+      data-theme={theme}
+    >
+      <aside>
+        <header data-title={title}>
+          <div className='logo flex'>
+            <svg viewBox='0 0 36 36' fill='#54e4b5'>
+              <path d='M1 26 14 3h9L10 26zM13 33 26 10l5 8-9 15zM25 33l6-11 5 11z' />
+            </svg>
+            Stable API
+          </div>
+          <nav>
+            {['cards', 'models', 'channels', 'alerts'].map((id, i) => (
+              <button
+                type='button'
+                key={id}
+                onClick={() =>
+                  root.current
+                    ?.querySelector(`#${id}`)
+                    ?.scrollIntoView({ behavior: 'smooth' })
+                }
+              >
+                {
+                  [
+                    l('经营总览', 'Overview'),
+                    l('模型与客户', 'Models'),
+                    l('渠道监控', 'Channels'),
+                    l('告警中心', 'Alerts'),
+                  ][i]
+                }
+              </button>
+            ))}
+          </nav>
+          <span className='live'>{connection}</span>
+          <DashboardClock onDay={setToday} />
+          <select
+            id='theme'
+            aria-label={l('主题', 'Theme')}
+            value={theme}
+            onChange={(e) => {
+              setTheme(e.target.value)
+              localStorage.setItem('operations-theme', e.target.value)
+            }}
+          >
+            <option value='mist'>{l('云雾白', 'Mist white')}</option>
+            <option value='indigo'>{l('暮光蓝紫', 'Twilight')}</option>
+          </select>
+          <button
+            type='button'
+            className='primary'
+            onClick={async () => {
+              try {
+                if (wall) await document.exitFullscreen()
+                else await root.current?.requestFullscreen()
+              } catch {
+                open('fullscreen')
+              }
+            }}
+          >
+            ⛶　{wall ? l('退出大屏', 'Exit') : l('全屏大屏', 'Fullscreen')}
+          </button>
+        </header>
+      </aside>
+      <main>
+        <div className='row title'>
+          <small id='date'>{today} · UTC+8</small>
+          <div className='headline'>
+            <h1>
+              <span>
+                <b>Stable API</b> · {title}
+              </span>
+            </h1>
+            {zh && <p>INTELLIGENT OPERATIONS CENTER</p>}
+          </div>
+          <div className='flex'>
+            <div className='tabs' id='ranges'>
+              {periods.map((s, i) => (
+                <button
+                  type='button'
+                  key={s}
+                  className={period === i ? 'on' : ''}
+                  onClick={() => (i === 4 ? open('dates') : setPeriod(i))}
+                >
+                  {s}
+                </button>
+              ))}
             </div>
-            <div className='bg-muted mt-1.5 h-1.5 rounded-full'>
-              <div
-                className='h-1.5 rounded-full bg-gradient-to-r from-violet-500 to-cyan-400'
-                style={{ width: `${Math.max(8, (value / max) * 100)}%` }}
+            <button
+              type='button'
+              onClick={() => queries.forEach((q) => void q.refetch())}
+            >
+              ↻ {l('刷新', 'Refresh')}
+            </button>
+          </div>
+        </div>
+        {queries.map((q, i) =>
+          q.isError ? (
+            <div key={errorLabels[i]} className='ops-error red'>
+              {errorLabels[i]} · {l('加载失败', 'Unavailable')}{' '}
+              {q.dataUpdatedAt
+                ? l('上次更新 ', 'Last updated ') +
+                  new Date(q.dataUpdatedAt).toLocaleString(
+                    zh ? 'zh-CN' : 'en-US'
+                  )
+                : ''}
+            </div>
+          ) : null
+        )}
+        <section className='kpis grid' id='cards'>
+          {labels.map((name, i) => {
+            const value = totals[i]
+            const profitTone = value != null && value < 0 ? 'red' : 'green'
+            const placeholder = report.isPending ? '…' : '—'
+            const formatted = i === 4 ? num(value ?? 0, 'en-US') : money(value)
+            return (
+              <article
+                key={name}
+                tabIndex={0}
+                role='button'
+                onClick={() => open(String(i))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    open(String(i))
+                  }
+                }}
+              >
+                <label>
+                  {period !== 4 && periods[period]}
+                  {zh ? '' : ' '}
+                  {name}
+                </label>
+                <strong key={value} className={i === 0 ? profitTone : ''}>
+                  <HeadlineNumber
+                    profit={i === 0 && Number(value) >= 0}
+                    value={value == null ? placeholder : formatted}
+                  />
+                </strong>
+                <Delta
+                  current={value}
+                  previous={previous[i]}
+                  label={period === 0 ? compare : l('较上期', 'vs prior')}
+                  inverse={i === 3}
+                />
+                <small>{extra[i]}</small>
+                <Spark data={trend.map((p) => p[i])} color={inks[i]} />
+              </article>
+            )
+          })}
+        </section>
+        <article className='growth'>
+          {(['NewUsers', 'Active', 'First', 'Repeat'] as const).map((k, i) => (
+            <div key={k}>
+              {
+                [
+                  l('今日新增用户', 'New today'),
+                  l('今日活跃用户', 'Active today'),
+                  l('今日首次充值用户', 'First payers'),
+                  l('今日复充用户', 'Repeat payers'),
+                ][i]
+              }
+              <strong className={i === 0 ? 'blue' : undefined}>
+                {num(g?.Today[k])}
+              </strong>
+              <Delta
+                current={g?.Today[k]}
+                previous={g?.Yesterday[k]}
+                label={compare}
               />
             </div>
+          ))}
+          <div>
+            {l('累计注册用户', 'Users')}
+            <strong>{num(g?.Total)}</strong>
+            <small>{l('截至当前', 'To date')}</small>
           </div>
-        ))}
-      </div>
+          <div>
+            <i />
+            {l('当前在线用户', 'Online')}
+            <strong className='green'>{num(v?.Online)}</strong>
+            <small>{l('近 5 分钟调用用户', 'Active in 5 min')}</small>
+          </div>
+        </article>
+
+        <section className='grid'>
+          <Trend report={r} labels={labels} reference={reference} zh={zh} />
+          <article>
+            <div className='row'>
+              <h2>{l('资金覆盖情况', 'Funding coverage')}</h2>
+              <button
+                type='button'
+                className='link'
+                id='explain'
+                onClick={() => open('fund')}
+              >
+                {l('计算方式', 'Method')} ↗
+              </button>
+            </div>
+            <div className='fund flex'>
+              <div
+                className='ring'
+                style={
+                  {
+                    '--coverage': `${Math.min(100, 100 * (cover ?? 0))}%`,
+                  } as CSSProperties
+                }
+              >
+                <div>
+                  <b>{cover == null ? '—' : `${Math.round(cover * 100)}%`}</b>
+                  <small>{l('成本覆盖率', 'Coverage')}</small>
+                </div>
+              </div>
+              <div>
+                <small>{l('预计资金缺口', 'Projected shortfall')}</small>
+                <strong className='amber'>
+                  {money(
+                    balance == null || expected == null
+                      ? null
+                      : Math.max(0, expected - balance)
+                  )}
+                </strong>
+                <span className='badge warn'>{runway}</span>
+              </div>
+            </div>
+            {[
+              [l('用户剩余额度', 'User credits'), money(liability)],
+              [l('预计履约成本', 'Estimated cost'), money(expected)],
+              [l('上游可用余额', 'Upstream balance'), money(balance)],
+            ].map(([k, val]) => (
+              <div key={k} className='entry row'>
+                {k}
+                <b>{val}</b>
+              </div>
+            ))}
+            <div className='forecast'>
+              <div className='row'>
+                {l('未来 7 天预计成本', '7-day forecast')}
+                <b>{money(week)}</b>
+              </div>
+              <small>
+                {weekRef
+                  ? l('参考价估算', 'Reference estimate')
+                  : l('采购价估算', 'Purchase estimate')}{' '}
+                · {l('需补充 ', 'Shortfall ')}
+                {money(
+                  week == null || balance == null
+                    ? null
+                    : Math.max(0, week - balance)
+                )}
+              </small>
+            </div>
+          </article>
+          <article>
+            <div className='row'>
+              <h2>{l('实时请求', 'Live requests')}</h2>
+              <select
+                id='speed'
+                aria-label={l('刷新频率', 'Refresh interval')}
+                value={speed}
+                onChange={(e) => setSpeed(Number(e.target.value))}
+              >
+                {[5, 15, 30, 60, 0].map((n) => (
+                  <option key={n} value={n}>
+                    {n ? `${n} s` : l('暂停', 'Pause')}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className='stats'>
+              {[l('并发请求', 'Concurrent'), 'RPM', l('首字延迟', 'TTFT')].map(
+                (name, i) => (
+                  <div key={name}>
+                    <small>{name}</small>
+                    <b className='num'>
+                      {
+                        [
+                          num(v?.Concurrent),
+                          num(v?.Calls),
+                          v?.Streams
+                            ? `${num(Math.round(v.Wait / v.Streams))} ms`
+                            : '—',
+                        ][i]
+                      }
+                    </b>
+                  </div>
+                )
+              )}
+            </div>
+            <div id='traffic'>
+              <Spark data={v?.History ?? []} color='var(--mint)' />
+            </div>
+            <div className='row'>
+              <small>{l('近 5 分钟', 'Last 5m')}</small>
+              <small>
+                {l('输出 TPM ', 'Output TPM ')}
+                {num(v?.Output)}
+              </small>
+              <small>
+                {l('成功率 ', 'Success ')}
+                {percent(v?.Calls ? 1 - v.Failures / v.Calls : null)}
+              </small>
+            </div>
+          </article>
+          <article id='users'>
+            <div className='row'>
+              <h2>{l('用户转化', 'Conversion')}</h2>
+              <small>{l('近 7 天新用户', 'New in 7 days')}</small>
+            </div>
+            <div className='stats'>
+              {[
+                l('注册', 'Registered'),
+                l('已充值并调用', 'Paid & used'),
+                l('转化率', 'Conversion'),
+              ].map((v, i) => (
+                <div key={v}>
+                  <small>{v}</small>
+                  <b className='num'>
+                    {
+                      [
+                        num(g?.Registered),
+                        num(g?.Paid),
+                        percent(g?.Registered ? g.Paid / g.Registered : null),
+                      ][i]
+                    }
+                  </b>
+                </div>
+              ))}
+            </div>
+            {[g?.Registered, g?.Called, g?.Paid].map((v, i) => (
+              <Bar
+                key={['registered', 'called', 'paid'][i]}
+                index={[2, 1, 0][i]}
+                name={
+                  [
+                    l('注册用户', 'Registered'),
+                    l('已调用', 'Called'),
+                    l('已调用且已充值', 'Called & paid'),
+                  ][i]
+                }
+                value={v}
+                max={g?.Registered}
+                description={num(v)}
+              />
+            ))}
+          </article>
+          <article className='alerts' id='alerts'>
+            <div className='row'>
+              <h2>
+                {l('待处理告警', 'Alerts')}{' '}
+                <span className='badge danger'>
+                  {r && f && v ? alerts.length : '—'}
+                </span>
+              </h2>
+              <small>{l('自动检测', 'Automatic')}</small>
+            </div>
+            <div className='issues'>
+              {alerts.length ? (
+                alerts.map((a) => (
+                  <div
+                    className='alert'
+                    key={isValidElement(a) ? a.key : String(a)}
+                  >
+                    <i className='amber' />
+                    <span>{a}</span>
+                  </div>
+                ))
+              ) : (
+                <p>
+                  {r && f && v
+                    ? l('当前规则未发现异常', 'No active alerts')
+                    : empty}
+                </p>
+              )}
+            </div>
+          </article>
+          <article className='extra' id='health'>
+            <div className='row'>
+              <h2>{l('平台健康', 'Health')}</h2>
+              <small>{l('当前节点', 'Local node')}</small>
+            </div>
+            <Bar index={0} name='CPU' value={v?.System?.CPUUsage} />
+            <Bar
+              index={2}
+              name={l('内存', 'Memory')}
+              value={v?.System?.MemoryUsage}
+            />
+            <Bar
+              index={1}
+              name={l('磁盘', 'Disk')}
+              value={v?.System?.DiskUsage}
+            />
+            <Bar
+              index={3}
+              name={l('数据库连接池', 'DB pool')}
+              value={v?.InUse}
+              max={v?.MaxOpen || 1}
+              description={v ? `${num(v.InUse)} / ${v.MaxOpen || '∞'}` : '—'}
+            />
+          </article>
+          <article className='half extra' id='models'>
+            <div className='row'>
+              <h2>{l('模型盈利排行', 'Models')}</h2>
+              <select
+                aria-label={l('排序', 'Sort')}
+                value={sort}
+                onChange={(e) => setSort(Number(e.target.value))}
+              >
+                {[profitLabel, l('调用量', 'Calls'), l('毛利率', 'Margin')].map(
+                  (n, i) => (
+                    <option key={n} value={i}>
+                      {n}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+            {modelTable}
+            <button
+              type='button'
+              className='link'
+              onClick={() => open('models')}
+            >
+              {l('查看前 100', 'Top 100')} ↗
+            </button>
+          </article>
+          <article className='half extra'>
+            <h2>{l('高价值客户', 'Top customers')}</h2>
+            <Table
+              empty={empty}
+              headers={[
+                l('客户', 'User'),
+                l('消费', 'Usage'),
+                profitLabel,
+                l('剩余额度', 'Balance'),
+                l('明细', 'Details'),
+              ]}
+              rows={(r?.Customers ?? []).map((u) => {
+                const cost = costs(u, reference),
+                  amount = u.Quota / (r?.Unit || 1)
+                return [
+                  <Link
+                    key={u.Entity}
+                    to='/users'
+                    search={{ filter: u.Label || String(u.Entity) }}
+                  >
+                    {u.Label || `#${u.Entity}`}
+                  </Link>,
+                  money(amount),
+                  money(cost == null ? null : amount - cost),
+                  money(u.Balance == null ? null : u.Balance / (r?.Unit || 1)),
+                  u.Label ? logs(undefined, u.Label) : '—',
+                ]
+              })}
+            />
+          </article>
+          <article className='all extra' id='channels'>
+            <div className='row'>
+              <h2>{l('上游渠道监控', 'Upstream channels')}</h2>
+              <select
+                aria-label={l('渠道筛选', 'Filter')}
+                value={Number(attention)}
+                onChange={(e) => setAttention(e.target.value === '1')}
+              >
+                <option value='0'>{l('全部渠道', 'All')}</option>
+                <option value='1'>{l('仅需关注', 'Attention')}</option>
+              </select>
+            </div>
+            <Table
+              empty={empty}
+              headers={[
+                l('渠道', 'Channel'),
+                l('可用余额', 'Balance'),
+                costLabel,
+                l('成功率', 'Success'),
+                l('平均耗时', 'Latency'),
+                l('探测延迟', 'Probe'),
+                l('状态', 'Status'),
+                l('明细', 'Logs'),
+              ]}
+              rows={channels
+                .filter((c) => !attention || c.status)
+                .map((c) => {
+                  const a = c.logs
+                  return [
+                    <Link key={c.Id} to='/channels' search={{ filter: c.Name }}>
+                      {c.Name}
+                    </Link>,
+                    c.fresh ? money(c.Balance) : '—',
+                    money(costs(a, reference)),
+                    percent(
+                      r?.ErrorsEnabled && a && a.Calls + a.Failures > 0
+                        ? a.Calls / (a.Calls + a.Failures)
+                        : null
+                    ),
+                    a?.Calls ? `${num(a.Seconds / a.Calls)} s` : '—',
+                    c.TestTime ? `${num(c.ResponseTime)} ms` : '—',
+                    <span key='status' className={c.status ? 'amber' : 'green'}>
+                      {c.status ?? l('已启用', 'Enabled')}
+                    </span>,
+                    logs(undefined, undefined, c.Id),
+                  ]
+                })}
+            />
+          </article>
+        </section>
+        <footer>
+          {bounds.from} — {bounds.to} · UTC+8 ·{' '}
+          {l(
+            '以消费及退款日志统计。充值为到账额度，缺失或口径不完整的数据以 — 展示。',
+            'Usage net of refund logs. Top-ups show credits. Incomplete data is marked —.'
+          )}
+        </footer>
+      </main>
+      <dialog ref={dialog}>
+        <div className='row'>
+          <h2>
+            {(
+              {
+                dates: periods[4],
+                fund: l('资金预测', 'Forecast'),
+                models: l('模型排行', 'Models'),
+              } as Record<string, string>
+            )[detail] ??
+              labels[Number(detail)] ??
+              title}
+          </h2>
+          <button type='button' onClick={() => dialog.current?.close()}>
+            {l('关闭', 'Close')}
+          </button>
+        </div>
+        {detail === 'dates' && (
+          <form
+            id='dates'
+            onSubmit={(e) => {
+              e.preventDefault()
+              const form = new FormData(e.currentTarget)
+              const from = String(form.get('from')),
+                to = String(form.get('to'))
+              if (
+                from > to ||
+                Date.parse(to) - Date.parse(from) >= 90 * 86400000
+              ) {
+                setDateError(true)
+                return
+              }
+              setCustom({ from, to })
+              setPeriod(4)
+              dialog.current?.close()
+            }}
+          >
+            <label>
+              {l('开始日期', 'From')}
+              <input
+                name='from'
+                type='date'
+                max={today}
+                required
+                defaultValue={custom.from}
+              />
+            </label>
+            <label>
+              {l('结束日期', 'To')}
+              <input
+                name='to'
+                type='date'
+                max={today}
+                required
+                defaultValue={custom.to}
+              />
+            </label>
+            {dateError && (
+              <p role='alert'>
+                {l(
+                  '请选择先后顺序正确的日期，最多 90 天',
+                  'Select an ordered range of up to 90 days'
+                )}
+              </p>
+            )}
+            <button type='submit' className='primary'>
+              {l('应用', 'Apply')}
+            </button>
+          </form>
+        )}
+        {detail === 'fund' && (
+          <p>
+            {l(
+              '按近七天上游成本与消费的比例估算剩余额度履约成本。仅汇总启用且 24 小时内有余额记录的渠道，任一余额缺失则不计算缺口。各渠道按独立账户估算，共用账户可能重复计入。',
+              'Estimated using the last seven days’ cost ratio. All enabled channels need balances updated within 24 hours. Shared accounts can be double-counted.'
+            )}
+          </p>
+        )}
+        {detail === 'fullscreen' && (
+          <p>
+            {l(
+              '浏览器未允许全屏，可按 F11',
+              'Fullscreen unavailable. Try F11.'
+            )}
+          </p>
+        )}
+        {detail === '1' && (
+          <Table
+            empty={empty}
+            headers={[l('支付方式', 'Method'), l('订单', 'Orders'), labels[1]]}
+            rows={(r?.Payments ?? []).map((p) => [
+              p.Method,
+              num(p.Orders),
+              p.Missing ? '—' : money(p.Credit / (r?.Unit || 1)),
+            ])}
+          />
+        )}
+        {!['dates', 'fund', 'fullscreen', '1'].includes(detail) && (
+          <>
+            {modelTable}
+            {logs()}
+          </>
+        )}
+      </dialog>
     </div>
   )
 }

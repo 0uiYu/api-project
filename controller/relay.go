@@ -124,13 +124,20 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		return
 	}
 
+	inflight.Add(1)
 	defer func() {
+		inflight.Add(-1)
 		recovered := recover()
 		resultErr := newAPIError
 		if recovered != nil {
 			resultErr = types.NewError(fmt.Errorf("relay panic: %v", recovered), types.ErrorCodeBadResponse)
 		}
 		if relayFormat != types.RelayFormatOpenAIRealtime {
+			wait := int64(-1)
+			if relayInfo.IsStream && relayInfo.HasSendResponse() {
+				wait = relayInfo.FirstResponseTime.Sub(relayInfo.StartTime).Milliseconds()
+			}
+			observeTraffic(relayInfo.UserId, resultErr != nil, relayInfo.PerformanceOutputTokens, wait)
 			perfmetrics.RecordRelayResult(c.Request.Context(), relayInfo, resultErr)
 		}
 		if recovered != nil {

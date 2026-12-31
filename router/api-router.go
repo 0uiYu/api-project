@@ -314,6 +314,10 @@ func SetApiRouter(router *gin.Engine) {
 			usageSummaryAdminRoute.GET("/usage-summary", controller.GetAdminUsageSummary)
 			usageSummaryAdminRoute.GET("/operations-overview", controller.GetAdminOperationsOverview)
 			usageSummaryAdminRoute.GET("/operations-trend", controller.GetAdminOperationsTrend)
+			usageSummaryAdminRoute.GET("/operations", controller.OperationsSnapshot)
+			usageSummaryAdminRoute.GET("/user-growth", controller.OperationsGrowth)
+			usageSummaryAdminRoute.GET("/realtime", controller.OperationsLive)
+			usageSummaryAdminRoute.GET("/funding", controller.OperationsFunding)
 		}
 
 		usageRoute := apiRouter.Group("/usage")

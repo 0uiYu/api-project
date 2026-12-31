@@ -417,6 +417,18 @@ func migrateClickHouseLogDB() error {
 	if err := LOG_DB.Exec(clickHouseLogCreateTableSQL(ttlDays)).Error; err != nil {
 		return err
 	}
+	// Keep separate log stores aligned with the fields written by RecordConsumeLog.
+	for _, column := range []string{
+		"purchase_usd Nullable(Float64)", "input_tokens Int64", "output_tokens Int64",
+		"cache_read_tokens Int64", "cache_write_tokens Int64", "reference_cost_usd Float64",
+		"user_charge_usd Float64", "reference_profit_usd Float64", "cost_available UInt8",
+		"model_ratio_snapshot Float64", "completion_ratio_snapshot Float64", "cache_ratio_snapshot Float64",
+		"create_cache_ratio_snapshot Float64", "group_ratio_snapshot Float64",
+	} {
+		if err := LOG_DB.Exec("ALTER TABLE logs ADD COLUMN IF NOT EXISTS " + column).Error; err != nil {
+			return err
+		}
+	}
 	return syncClickHouseLogTTL(ttlDays)
 }
 

@@ -73,6 +73,7 @@ type Log struct {
 	CacheReadTokens          int     `json:"cache_read_tokens" gorm:"default:0"`
 	CacheWriteTokens         int     `json:"cache_write_tokens" gorm:"default:0"`
 	ReferenceCostUSD         float64 `json:"reference_cost_usd" gorm:"default:0"`
+	PurchaseUSD              *float64 `json:"-" gorm:"column:purchase_usd"`
 	UserChargeUSD            float64 `json:"user_charge_usd" gorm:"default:0"`
 	ReferenceProfitUSD       float64 `json:"reference_profit_usd" gorm:"default:0"`
 	CostAvailable            bool    `json:"cost_available" gorm:"default:false"`
@@ -392,6 +393,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		CacheReadTokens:          params.CacheReadTokens,
 		CacheWriteTokens:         params.CacheWriteTokens,
 		ReferenceCostUSD:         params.ReferenceCostUSD,
+		PurchaseUSD:              purchaseSnapshot(params),
 		UserChargeUSD:            params.UserChargeUSD,
 		ReferenceProfitUSD:       params.ReferenceProfitUSD,
 		CostAvailable:            params.CostAvailable,

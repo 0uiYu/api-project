@@ -353,6 +353,7 @@ func InitResources() error {
 	}
 
 	perfmetrics.Init()
+	go controller.StartOperationsSampling()
 
 	// 启动系统监控
 	common.StartSystemMonitor()
