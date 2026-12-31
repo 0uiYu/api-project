@@ -42,6 +42,26 @@ def digest(row, kinds):
     return int.from_bytes(hashlib.sha256(raw).digest())
 
 
+def target_row(row, cols, precision, adjusted):
+    result = []
+    for col, value in zip(cols, row, strict=True):
+        value = convert(value)
+        digits = precision.get(col)
+        if isinstance(value, dt.datetime) and digits is not None and digits < 6:
+            unit = 10 ** (6 - digits)
+            remainder = value.microsecond % unit
+            if remainder:
+                adjusted.add(col)
+                value = value.replace(microsecond=value.microsecond - remainder)
+        result.append(value)
+    return tuple(result)
+
+
+def different_fields(expected, actual, cols, kinds):
+    return [c for c, k, a, b in zip(cols, kinds, expected, actual, strict=True)
+            if digest([a], [k]) != digest([b], [k])]
+
+
 def transfer(pg, my):
     src, dst = pg.cursor(), my.cursor()
     marker = ident(os.environ['COPY_MARKER'])
@@ -71,9 +91,12 @@ def transfer(pg, my):
         src.execute("SELECT column_name FROM information_schema.columns "
                     "WHERE table_schema='public' AND table_name=%s ORDER BY ordinal_position", (t,))
         cols = [ident(r[0]) for r in src]
-        dst.execute("SELECT column_name,data_type FROM information_schema.columns "
+        dst.execute("SELECT column_name,data_type,datetime_precision FROM information_schema.columns "
                     "WHERE table_schema=DATABASE() AND table_name=%s", (t,))
-        types = dict(dst.fetchall())
+        metadata = dst.fetchall()
+        types = {c: kind for c, kind, _ in metadata}
+        precision = {c: digits for c, kind, digits in metadata if kind in ('datetime', 'timestamp')}
+        adjusted = set()
         if set(cols) - types.keys():
             raise RuntimeError(f"{t}: missing columns {set(cols) - types.keys()}")
         kinds = [types[c] for c in cols]
@@ -86,7 +109,7 @@ def transfer(pg, my):
         with pg.cursor(name='stream_rows') as cur:
             cur.execute(f'SELECT {pgfields} FROM public."{t}"')
             while batch := cur.fetchmany(250):
-                rows = [tuple(map(convert, row)) for row in batch]
+                rows = [target_row(row, cols, precision, adjusted) for row in batch]
                 dst.executemany(f'INSERT INTO `{t}` ({fields}) VALUES ({placeholders})', rows)
                 checksum += sum(digest(row, kinds) for row in rows)
                 total += len(rows)
@@ -97,7 +120,23 @@ def transfer(pg, my):
                 checksum -= digest(row, kinds)
                 count += 1
         if total != count or checksum:
-            raise RuntimeError(f'{t}: verification failed')
+            detail = f'{t}: verification failed (source={total}, target={count})'
+            if 'id' in cols and total == count:
+                with pg.cursor(name='diagnose_rows') as cur:
+                    cur.execute(f'SELECT {pgfields} FROM public."{t}"')
+                    for original in cur:
+                        expected = target_row(original, cols, precision, adjusted)
+                        dst.execute(f'SELECT {fields} FROM `{t}` WHERE `id`=%s',
+                                    (expected[cols.index('id')],))
+                        actual = dst.fetchone()
+                        if actual is None:
+                            raise RuntimeError(detail + ': missing id')
+                        diff = different_fields(expected, actual, cols, kinds)
+                        if diff:
+                            raise RuntimeError(detail + ': columns=' + ','.join(diff))
+            raise RuntimeError(detail)
+        if adjusted:
+            print(f'{t}: fractional seconds truncated to MySQL precision: {sorted(adjusted)}')
         print(f'{t}: {count} verified')
     dst.execute('SET FOREIGN_KEY_CHECKS=1')
     my.commit()
