@@ -1297,8 +1297,8 @@
   }
 
   & {
-    overflow: visible;
-    flex: none;
+    overflow: auto;
+    height: 100%;
     min-height: 100%;
     container-name: operations;
     container-type: inline-size;
@@ -1594,22 +1594,25 @@
     grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
     height: auto;
     min-height: clamp(76px, 9vh, 115px);
-    padding-block: 16px;
+    padding: clamp(28px, 4vh, 54px) 0 clamp(18px, 2.5vh, 32px);
     gap: 16px;
   }
   &.wall header :is(.logo, time) { display: none; }
   &.wall header .live { grid-area: 1 / 1; justify-self: start; }
   &.wall header .primary { grid-area: 1 / 3; justify-self: end; }
-  &.wall header .wall-title {
+  &.wall header .headline {
     grid-area: 1 / 2;
-    text-align: center;
-    font-size: clamp(24px, 2.2vw, 42px);
-    line-height: 1.35;
-    letter-spacing: .035em;
-    color: var(--ink);
-    font-weight: 750;
-    margin: 0;
-    white-space: normal;
+    min-width: 0;
+  }
+  @container operations (max-width: 940px) {
+    &.wall header {
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 24px 0 12px;
+    }
+    &.wall header .live { display: none; }
+    &.wall header .headline { grid-area: 1 / 1; }
+    &.wall header .primary { grid-area: 2 / 1; justify-self: center; }
   }
   @container operations (max-width: 1140px) {
     &:not(.wall) header {
@@ -1629,10 +1632,6 @@
     main, #models, #alerts, #channels { scroll-margin-top: 116px; }
   }
   @container operations (max-width: 780px) {
-    &.wall header { grid-template-columns: 1fr auto; gap: 8px; }
-    &.wall header .live { display: none; }
-    &.wall header .wall-title { grid-column: 1; font-size: clamp(16px, 4cqw, 24px); }
-    &.wall header .primary { grid-column: 2; }
     .title > .flex { flex-wrap: wrap; justify-content: center; padding-bottom: 12px; }
     header nav button { padding: 7px; font-size: 12px; }
     header .live { display: none; }
