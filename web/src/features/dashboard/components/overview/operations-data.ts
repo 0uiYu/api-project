@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
@@ -87,14 +88,15 @@ export function useOperations<T>(
   interval: number,
   period?: Period
 ) {
-  return useQuery({
+  const manual = useRef(false)
+  const query = useQuery({
     queryKey: ['admin-operations-v2', path, period],
     queryFn: async ({ signal }) =>
       requireServerSuccess(
         (
           await api.get<{ success: boolean; data: T }>(
             `/api/admin/analytics/${path}`,
-            { params: period, signal }
+            { params: manual.current ? { ...period, refresh: 1 } : period, signal }
           )
         ).data
       ).data,
@@ -104,6 +106,15 @@ export function useOperations<T>(
     retry: 1,
     meta: { errorToast: false },
   })
+  async function refreshNow() {
+    manual.current = true
+    try {
+      return await query.refetch()
+    } finally {
+      manual.current = false
+    }
+  }
+  return { ...query, refreshNow }
 }
 export function dayKey(offset = 0) {
   return new Date(Date.now() + 28800000 + offset * 86400000)
