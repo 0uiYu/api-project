@@ -127,6 +127,11 @@ export function ModelMutateDrawer(props: {
     enabled: props.open && isEditing,
   })
   const savedModel = modelQuery.data ?? currentRow
+  const modelName = form.watch('model_name')
+  const perCall =
+    savedModel?.model_name === modelName &&
+    savedModel?.quota_types?.length === 1 &&
+    savedModel.quota_types[0] === 1
 
   useEffect(() => {
     if (!props.open) return
@@ -290,9 +295,21 @@ export function ModelMutateDrawer(props: {
                 <Form {...form}>
                   <form
                     id='model-form'
-                    onSubmit={form.handleSubmit((values) =>
+                    onSubmit={form.handleSubmit((values) => {
+                      if (values.official_input_price == null) {
+                        form.setError('official_input_price', {
+                          message: t('This price is required'),
+                        })
+                        return
+                      }
+                      if (!perCall && values.official_output_price == null) {
+                        form.setError('official_output_price', {
+                          message: t('This price is required'),
+                        })
+                        return
+                      }
                       save.mutate(values)
-                    )}
+                    })}
                     className={sideDrawerFormClassName()}
                   >
                     {/* Basic Information */}
@@ -524,11 +541,11 @@ export function ModelMutateDrawer(props: {
                         {t('Official reference pricing')}
                       </h3>
                       <p className='text-muted-foreground text-xs'>
-                        {t('Optional public reference prices. These values do not affect billing.')}
+                        {t('Required prices are marked with *. Reference prices do not affect billing.')}
                       </p>
                       <div className='grid gap-3 sm:grid-cols-2'>
                         {([
-                          ['official_input_price', 'Official input price'],
+                          ['official_input_price', perCall ? 'Official price per call' : 'Official input price'],
                           ['official_output_price', 'Official output price'],
                           ['official_cache_price', 'Official cache read price'],
                           ['official_create_cache_price', 'Official cache creation price'],
@@ -539,10 +556,18 @@ export function ModelMutateDrawer(props: {
                             name={name}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>{t(label)}</FormLabel>
+                                <FormLabel>
+                                  {t(label)}
+                                  {(name === 'official_input_price' ||
+                                    (name === 'official_output_price' && !perCall)) && ' *'}
+                                </FormLabel>
                                 <FormControl>
                                   <Input
                                     type='number'
+                                    required={
+                                      name === 'official_input_price' ||
+                                      (name === 'official_output_price' && !perCall)
+                                    }
                                     min='0'
                                     step='any'
                                     value={field.value ?? ''}
