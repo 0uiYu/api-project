@@ -69,19 +69,26 @@ function Delta({
 }
 function Table({
   headers,
+  sortedColumn,
+  ascending,
   rows,
   empty,
 }: {
   headers: string[]
+  sortedColumn?: number
+  ascending?: boolean
   rows: ReactNode[][]
   empty: string
 }) {
+  const direction = ascending ? 'ascending' : 'descending'
   return (
     <table>
       <thead>
         <tr>
-          {headers.map((h) => (
-            <th key={h}>{h}</th>
+          {headers.map((h, column) => (
+            <th key={h} aria-sort={column === sortedColumn ? direction : undefined}>
+              {h}{column === sortedColumn && (ascending ? ' ↑' : ' ↓')}
+            </th>
           ))}
         </tr>
       </thead>
@@ -90,7 +97,7 @@ function Table({
           rows.map((row) => (
             <tr key={isValidElement(row[0]) ? row[0].key : String(row[0])}>
               {row.map((v, j) => (
-                <td key={headers[j]}>{v}</td>
+                <td className={j === sortedColumn ? 'sorted-value' : undefined} key={headers[j]}>{v}</td>
               ))}
             </tr>
           ))
@@ -159,6 +166,10 @@ export function AdminOverviewDashboard() {
   const [custom, setCustom] = useState<Period>({ from: dayKey(-6), to: today })
   const [speed, setSpeed] = useState(5)
   const [sort, setSort] = useState(0)
+  const [ascending, setAscending] = useState(false)
+  const [activeSection, setActiveSection] = useState('cards')
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshStatus, setRefreshStatus] = useState('')
   const [attention, setAttention] = useState(false)
   const [detail, setDetail] = useState('')
   const [dateError, setDateError] = useState(false)
@@ -174,6 +185,23 @@ export function AdminOverviewDashboard() {
   const funding = useOperations<Funding>('funding', 60000)
   const live = useOperations<Live>('realtime', speed * 1000)
   const queries = [report, growth, funding, live]
+  const refresh = async () => {
+    if (refreshing) return
+    setRefreshing(true)
+    setRefreshStatus('')
+    try {
+      const results = await Promise.all(queries.map(q => q.refreshNow()))
+      const failed = results.filter(q => !q.isSuccess).length
+      const time = new Date(Date.now() + 28800000).toISOString().slice(11, 19)
+      setRefreshStatus(failed
+        ? l(`${failed} 项刷新失败`, `${failed} failed`)
+        : l('已刷新 ', 'Updated ') + time)
+    } catch {
+      setRefreshStatus(l('刷新失败，请重试', 'Refresh failed. Retry'))
+    } finally {
+      setRefreshing(false)
+    }
+  }
   const r = report.data,
     g = growth.data,
     f = funding.data,
@@ -263,12 +291,21 @@ export function AdminOverviewDashboard() {
       rate: margin(m, r?.Unit || 1, reference),
     }
   })
-  const score = (m: (typeof models)[number]) =>
-    [m.profit, m.Calls, m.rate][sort] ?? -Infinity
-  models.sort((a, b) => score(b) - score(a))
+  const metrics = [profitLabel, l('调用量', 'Calls'), l('毛利率', 'Margin')]
+  const score = (m: (typeof models)[number]) => [m.profit, m.Calls, m.rate][sort]
+  models.sort((a, b) => {
+    const x = score(a), y = score(b)
+    if (x == null && y == null) return a.Label.localeCompare(b.Label)
+    if (x == null) return 1
+    if (y == null) return -1
+    return (ascending ? x - y : y - x) || a.Label.localeCompare(b.Label)
+  })
+  const sortedColumn = [4, 1, 5][sort]
   const modelTable = (
     <Table
       empty={empty}
+      sortedColumn={sortedColumn}
+      ascending={ascending}
       headers={[
         l('模型', 'Model'),
         l('调用', 'Calls'),
@@ -398,23 +435,26 @@ export function AdminOverviewDashboard() {
       data-theme={theme}
     >
       <aside>
-        <header data-title={title}>
+        <header>
           <div className='logo flex'>
             <svg viewBox='0 0 36 36' fill='#54e4b5'>
               <path d='M1 26 14 3h9L10 26zM13 33 26 10l5 8-9 15zM25 33l6-11 5 11z' />
             </svg>
             Stable API
           </div>
-          <nav>
+          {wall && <h1 className='wall-title'>Stable API · {title}</h1>}
+          <nav aria-label={l('运营中心导航', 'Dashboard navigation')}>
             {['cards', 'models', 'channels', 'alerts'].map((id, i) => (
               <button
                 type='button'
                 key={id}
-                onClick={() =>
-                  root.current
-                    ?.querySelector(`#${id}`)
-                    ?.scrollIntoView({ behavior: 'smooth' })
-                }
+                aria-current={activeSection === id ? 'location' : undefined}
+                onClick={() => {
+                  setActiveSection(id)
+                  const board = root.current
+                  const target = id === 'cards' ? board?.querySelector('main') : board?.querySelector('#' + id)
+                  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
               >
                 {
                   [
@@ -429,7 +469,7 @@ export function AdminOverviewDashboard() {
           </nav>
           <span className='live'>{connection}</span>
           <DashboardClock onDay={setToday} />
-          <select
+          <select className='ops-select'
             id='theme'
             aria-label={l('主题', 'Theme')}
             value={theme}
@@ -481,12 +521,12 @@ export function AdminOverviewDashboard() {
                 </button>
               ))}
             </div>
-            <button
-              type='button'
-              onClick={() => queries.forEach((q) => void q.refetch())}
-            >
-              ↻ {l('刷新', 'Refresh')}
-            </button>
+            <div className='refresh-control'>
+              <button type='button' onClick={refresh} disabled={refreshing} aria-busy={refreshing}>
+                <span aria-hidden='true'>↻</span> {refreshing ? l('刷新中…', 'Refreshing…') : l('刷新', 'Refresh')}
+              </button>
+              <small role='status'>{refreshStatus}</small>
+            </div>
           </div>
         </div>
         {queries.map((q, i) =>
@@ -649,7 +689,7 @@ export function AdminOverviewDashboard() {
           <article>
             <div className='row'>
               <h2>{l('实时请求', 'Live requests')}</h2>
-              <select
+              <select className='ops-select'
                 id='speed'
                 aria-label={l('刷新频率', 'Refresh interval')}
                 value={speed}
@@ -699,13 +739,13 @@ export function AdminOverviewDashboard() {
           </article>
           <article id='users'>
             <div className='row'>
-              <h2>{l('用户转化', 'Conversion')}</h2>
+              <h2>{l('新用户转化', 'New user conversion')}</h2>
               <small>{l('近 7 天新用户', 'New in 7 days')}</small>
             </div>
             <div className='stats'>
               {[
                 l('注册', 'Registered'),
-                l('已充值并调用', 'Paid & used'),
+                l('充值且调用人数', 'Paid & active users'),
                 l('转化率', 'Conversion'),
               ].map((v, i) => (
                 <div key={v}>
@@ -730,7 +770,7 @@ export function AdminOverviewDashboard() {
                   [
                     l('注册用户', 'Registered'),
                     l('已调用', 'Called'),
-                    l('已调用且已充值', 'Called & paid'),
+                    l('充值且调用', 'Paid & active'),
                   ][i]
                 }
                 value={v}
@@ -738,6 +778,9 @@ export function AdminOverviewDashboard() {
                 description={num(v)}
               />
             ))}
+            <p className='conversion-note'>
+              {l('统计近 7 天注册的新用户。期间充值成功且有调用消费记录的用户，每人只算一次。转化率 = 这部分人数 ÷ 注册人数。', 'Of users who registered in the last 7 days, the share with both a successful top-up and a usage record in that period. Each user counts once.')}
+            </p>
           </article>
           <article className='alerts' id='alerts'>
             <div className='row'>
@@ -795,21 +838,23 @@ export function AdminOverviewDashboard() {
           </article>
           <article className='half extra' id='models'>
             <div className='row'>
-              <h2>{l('模型盈利排行', 'Models')}</h2>
-              <select
-                aria-label={l('排序', 'Sort')}
-                value={sort}
-                onChange={(e) => setSort(Number(e.target.value))}
-              >
-                {[profitLabel, l('调用量', 'Calls'), l('毛利率', 'Margin')].map(
-                  (n, i) => (
-                    <option key={n} value={i}>
-                      {n}
-                    </option>
-                  )
-                )}
-              </select>
+              <h2>{l('模型排行', 'Model ranking')}</h2>
+              <div className='ops-options' role='group' aria-label={l('排行排序', 'Sort models')}>
+                {metrics.map((name, i) => (
+                  <button type='button' key={name} aria-pressed={sort === i}
+                    onClick={() => {
+                      setAscending(sort === i ? !ascending : false)
+                      setSort(i)
+                    }}>
+                    {name}{sort === i && (ascending ? ' ↑' : ' ↓')}
+                  </button>
+                ))}
+              </div>
             </div>
+            <p className='sort-hint' role='status'>
+              {metrics[sort]} · {ascending ? l('从低到高', 'Low to high') : l('从高到低', 'High to low')}
+              {models.length === 1 ? l(' · 仅 1 个模型', ' · One model') : l(' · 再点切换顺序', ' · Click again to reverse')}
+            </p>
             {modelTable}
             <button
               type='button'
@@ -852,14 +897,12 @@ export function AdminOverviewDashboard() {
           <article className='all extra' id='channels'>
             <div className='row'>
               <h2>{l('上游渠道监控', 'Upstream channels')}</h2>
-              <select
-                aria-label={l('渠道筛选', 'Filter')}
-                value={Number(attention)}
-                onChange={(e) => setAttention(e.target.value === '1')}
-              >
-                <option value='0'>{l('全部渠道', 'All')}</option>
-                <option value='1'>{l('仅需关注', 'Attention')}</option>
-              </select>
+              <div className='ops-options' role='group' aria-label={l('渠道筛选', 'Filter channels')}>
+                {[l('全部渠道', 'All'), l('仅需关注', 'Attention')].map((name, i) => (
+                  <button key={name} type='button' aria-pressed={attention === (i === 1)}
+                    onClick={() => setAttention(i === 1)}>{name}</button>
+                ))}
+              </div>
             </div>
             <Table
               empty={empty}
