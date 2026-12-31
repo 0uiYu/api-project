@@ -1,19 +1,5 @@
-# Frontend Development - Backend built from local source
-#
-# Usage:
-#   1. docker compose -f docker-compose.dev.yml up -d
-#   2. make dev-web
-#   3. Open http://localhost:5173 (Rsbuild dev server, API auto-proxied to :3000)
-#
-# Rebuild backend after Go code changes:
-#   docker compose -f docker-compose.dev.yml up -d --build new-api
-#
-# Stop:
-#   docker compose -f docker-compose.dev.yml down
-#
-# Reset data:
-#   docker compose -f docker-compose.dev.yml down -v
-
+# Existing PostgreSQL installation: run scripts/migrate-mysql.ps1 first.
+# Fresh install: set DEV_MYSQL_PASSWORD in .env. Do not remove the old PostgreSQL volume.
 services:
   new-api:
     build:
@@ -27,7 +13,7 @@ services:
     volumes:
       - dev_data:/data
     environment:
-      - SQL_DSN=postgresql://root:123456@postgres:5432/new-api
+      - SQL_DSN=api:${DEV_MYSQL_PASSWORD:?Set DEV_MYSQL_PASSWORD in .env or run the migration first}@tcp(mysql:3306)/new-api?charset=utf8mb4&parseTime=true&loc=UTC
       - REDIS_CONN_STRING=redis://redis
       - TZ=Asia/Shanghai
       - BATCH_UPDATE_ENABLED=true
@@ -39,7 +25,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      postgres:
+      mysql:
         condition: service_healthy
     networks:
       - dev-network
@@ -51,7 +37,39 @@ services:
     networks:
       - dev-network
 
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin"]
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: new-api
+      MYSQL_USER: api
+      MYSQL_PASSWORD: ${DEV_MYSQL_PASSWORD:?Set DEV_MYSQL_PASSWORD in .env or run the migration first}
+    volumes:
+      - dev_mysql_data:/var/lib/mysql
+    networks:
+      - dev-network
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h127.0.0.1 -uapi new-api -e "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "127.0.0.1:3306:3306"
+
+  copy-db:
+    profiles: ["migration"]
+    build:
+      context: ./scripts/mysql-copy
+    environment:
+      PGPASSWORD: 123456
+      MYSQL_PASSWORD: ${DEV_MYSQL_PASSWORD:?Set DEV_MYSQL_PASSWORD in .env or run the migration first}
+    networks:
+      - dev-network
+
   postgres:
+    profiles: ["migration"]
     image: postgres:15-alpine
     container_name: new-api-dev-pg
     restart: unless-stopped
@@ -72,6 +90,7 @@ services:
       retries: 5
 
 volumes:
+  dev_mysql_data:
   dev_data:
   dev_pg_data:
 
