@@ -8,6 +8,7 @@ import (
 
 	"github.com/0uiYu/api-project/common"
 	"github.com/0uiYu/api-project/model"
+	"github.com/0uiYu/api-project/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
 )
@@ -103,6 +104,22 @@ func GetModelMeta(c *gin.Context) {
 	common.ApiSuccess(c, &m)
 }
 
+func officialPriceError(m *model.Model, perCall bool) string {
+	for _, price := range []*float64{m.OfficialInputPrice, m.OfficialOutputPrice, m.OfficialCachePrice, m.OfficialCreateCachePrice} {
+		if price != nil && *price < 0 {
+			return "官方参考价格不能为负数"
+		}
+	}
+	if perCall {
+		if m.OfficialInputPrice == nil {
+			return "请填写官方单次价格"
+		}
+	} else if m.OfficialInputPrice == nil || m.OfficialOutputPrice == nil {
+		return "请填写官方输入价格和官方输出价格"
+	}
+	return ""
+}
+
 // CreateModelMeta 新建模型
 func CreateModelMeta(c *gin.Context) {
 	var m model.Model
@@ -116,6 +133,11 @@ func CreateModelMeta(c *gin.Context) {
 	}
 	if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
 		common.ApiError(c, err)
+		return
+	}
+	_, perCall := ratio_setting.GetModelPrice(m.ModelName, false)
+	if msg := officialPriceError(&m, perCall); msg != "" {
+		common.ApiErrorMsg(c, msg)
 		return
 	}
 	// 名称冲突检查
@@ -167,6 +189,11 @@ func UpdateModelMeta(c *gin.Context) {
 		}
 		if err := model.ValidateMetadataValues(model.MetadataValues{Endpoints: m.Endpoints, Status: m.Status, NameRule: m.NameRule}); err != nil {
 			common.ApiError(c, err)
+			return
+		}
+		_, perCall := ratio_setting.GetModelPrice(m.ModelName, false)
+		if msg := officialPriceError(&m, perCall); msg != "" {
+			common.ApiErrorMsg(c, msg)
 			return
 		}
 		// 名称冲突检查
