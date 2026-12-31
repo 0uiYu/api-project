@@ -249,8 +249,10 @@ export function Pricing(props: PricingProps) {
           vendorFilter={vendorFilter}
           onVendorChange={setVendorFilter}
           models={modelOptions}
-          modelFilter={searchInput}
-          onModelChange={setSearchInput}
+          modelFilter={searchInput || FILTER_ALL}
+          onModelChange={(value) =>
+            value === FILTER_ALL ? clearSearch() : setSearchInput(value)
+          }
           ratios={ratioOptions}
           ratioFilter={groupFilter}
           onRatioChange={(value) => setGroupFilter(value === FILTER_ALL ? FILTER_ALL : value.replace(/^x/, ''))}
