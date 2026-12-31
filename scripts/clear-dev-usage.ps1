@@ -28,12 +28,7 @@ $shared = @($app.NetworkSettings.Networks.PSObject.Properties.Name | Where-Objec
 })
 if (!$shared.Count) { throw 'No shared application network' }
 $id = $db.Id
-$tag = [guid]::NewGuid().ToString('N')
-$dir = Join-Path $HOME "api-db-backups/usage-$tag"
-New-Item -ItemType Directory -Path $dir | Out-Null
-$tmp = "/tmp/usage-$tag.sql"
-$backup = Join-Path $dir "$service.sql"
-Write-Host "Active dev database: $service. Private backup: $backup"
+Write-Host "Clearing usage on active dev database: $service"
 $sql = @'
 BEGIN;
 SELECT COUNT(*) AS usage_and_refund_logs FROM logs WHERE type IN (2,6);
@@ -51,20 +46,11 @@ try {
         $checks = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('logs','quota_data') AND engine='InnoDB';"
         $count = $checks | & docker exec -i $id sh -ec $engine
         if ($LASTEXITCODE -ne 0 -or $count -ne '2') { throw 'Expected two InnoDB tables' }
-        $dump = 'umask 077; MYSQL_PWD=$MYSQL_PASSWORD mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF --hex-blob --skip-triggers new-api logs quota_data > ' + $tmp
-        Run-Docker exec $id sh -ec $dump
-    } else {
-        Run-Docker exec $id pg_dump -U root -d new-api -t public.logs -t public.quota_data -f $tmp
-    }
-    Run-Docker cp "$($id):$tmp" $backup
-    if ((Get-Item $backup).Length -lt 100) { throw 'Empty backup' }
-    Run-Docker exec $id rm $tmp
-    if ($mysql) {
         $sql | & docker exec -i $id sh -ec 'MYSQL_PWD=$MYSQL_PASSWORD mysql -uapi new-api'
     } else {
         $sql | & docker exec -i $id psql -X -v ON_ERROR_STOP=1 -U root -d new-api
     }
-    if ($LASTEXITCODE -ne 0) { throw 'Cleanup failed. Check the backup and database state.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Cleanup failed. Check the database state.' }
     Write-Host 'Cleanup committed.'
 } finally {
     Run-Docker start $app.Id | Out-Null
