@@ -428,6 +428,16 @@ export function AdminOverviewDashboard() {
     runway =
       l('预计可用 ', 'Runway ') + num((balance * 7) / week) + l(' 天', ' days')
   }
+  const headline = (
+    <div className='headline'>
+      <h1>
+        <span>
+          <b>Stable API</b> · {title}
+        </span>
+      </h1>
+      {zh && <p>INTELLIGENT OPERATIONS CENTER</p>}
+    </div>
+  )
   return (
     <div
       className={`ops-board${wall ? ' wall' : ''}`}
@@ -442,7 +452,7 @@ export function AdminOverviewDashboard() {
             </svg>
             Stable API
           </div>
-          {wall && <h1 className='wall-title'>Stable API · {title}</h1>}
+          {wall && headline}
           <nav aria-label={l('运营中心导航', 'Dashboard navigation')}>
             {['cards', 'models', 'channels', 'alerts'].map((id, i) => (
               <button
@@ -500,14 +510,7 @@ export function AdminOverviewDashboard() {
       <main>
         <div className='row title'>
           <small id='date'>{today} · UTC+8</small>
-          <div className='headline'>
-            <h1>
-              <span>
-                <b>Stable API</b> · {title}
-              </span>
-            </h1>
-            {zh && <p>INTELLIGENT OPERATIONS CENTER</p>}
-          </div>
+          {!wall && headline}
           <div className='flex'>
             <div className='tabs' id='ranges'>
               {periods.map((s, i) => (
