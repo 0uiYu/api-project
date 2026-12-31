@@ -1,19 +1,5 @@
-# New-API Docker Compose Configuration
-# 
-# Quick Start:
-#   1. docker-compose up -d
-#   2. Access at http://localhost:3000
-#
-# Using MySQL instead of PostgreSQL:
-#   1. Comment out the postgres service and SQL_DSN line 15
-#   2. Uncomment the mysql service and SQL_DSN line 16
-#   3. Uncomment mysql in depends_on (line 28)
-#   4. Uncomment mysql_data in volumes section (line 64)
-#
-# ⚠️  IMPORTANT: Change all default passwords before deploying to production!
-
-version: '3.4' # For compatibility with older Docker versions
-
+# Existing PostgreSQL installation: run scripts/migrate-mysql.ps1 -Production first.
+# Fresh install: set MYSQL_PASSWORD in .env. Do not remove the old PostgreSQL volume.
 services:
   new-api:
     image: calciumion/new-api:latest
@@ -26,8 +12,7 @@ services:
       - ./data:/data
       - ./logs:/app/logs
     environment:
-      - SQL_DSN=postgresql://root:123456@postgres:5432/new-api # ⚠️ IMPORTANT: Change the password in production!
-#      - SQL_DSN=root:123456@tcp(mysql:3306)/new-api  # Point to the mysql service, uncomment if using MySQL
+      - SQL_DSN=api:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env or run the migration first}@tcp(mysql:3306)/new-api?charset=utf8mb4&parseTime=true&loc=UTC
 #      - LOG_SQL_DSN=postgresql://root:123456@postgres:5432/new-api-log # OPTIONAL: If you want a separate database for logging, uncomment and set this
 #      - LOG_SQL_DSN=clickhouse://default:123456@clickhouse:9000/new_api_logs # OPTIONAL: Use ClickHouse for logs only; also uncomment clickhouse in depends_on and the clickhouse service below
 #      - LOG_SQL_CLICKHOUSE_TTL_DAYS=0 # OPTIONAL: ClickHouse log retention days. Unset or 0 disables automatic deletion; set to e.g. 30 to keep 30 days
@@ -53,9 +38,10 @@ services:
 #      - UMAMI_SCRIPT_URL=https://analytics.umami.is/script.js  # Umami 脚本 URL，默认为官方地址 (Umami Script URL, defaults to official URL)
 
     depends_on:
-      - redis
-      - postgres
-#      - mysql  # Uncomment if using MySQL
+      redis:
+        condition: service_started
+      mysql:
+        condition: service_healthy
 #      - clickhouse  # Uncomment if using ClickHouse for LOG_SQL_DSN
     networks:
       - new-api-network
@@ -73,7 +59,37 @@ services:
     networks:
       - new-api-network
 
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_bin"]
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: new-api
+      MYSQL_USER: api
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env or run the migration first}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - new-api-network
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h127.0.0.1 -uapi new-api -e "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  copy-db:
+    profiles: ["migration"]
+    build:
+      context: ./scripts/mysql-copy
+    environment:
+      PGPASSWORD: 123456  # ⚠️ IMPORTANT: Change this password in production!
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env or run the migration first}
+    networks:
+      - new-api-network
+
   postgres:
+    profiles: ["migration"]
     image: postgres:15
     container_name: postgres
     restart: always
@@ -87,20 +103,6 @@ services:
       - new-api-network
 #    ports:
 #      - "5432:5432"  # Uncomment if you need to access PostgreSQL from outside Docker
-
-#  mysql:
-#    image: mysql:8.2
-#    container_name: mysql
-#    restart: always
-#    environment:
-#      MYSQL_ROOT_PASSWORD: 123456  # ⚠️ IMPORTANT: Change this password in production!
-#      MYSQL_DATABASE: new-api
-#    volumes:
-#      - mysql_data:/var/lib/mysql
-#    networks:
-#      - new-api-network
-#    ports:
-#      - "3306:3306"  # Uncomment if you need to access MySQL from outside Docker
 
 #  clickhouse:
 #    image: clickhouse/clickhouse-server:24.8
@@ -120,8 +122,8 @@ services:
 #      - "9000:9000"  # Native interface used by the LOG_SQL_DSN example above
 
 volumes:
+  mysql_data:
   pg_data:
-#  mysql_data:
 #  clickhouse_data:
 
 networks:
