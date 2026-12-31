@@ -5,13 +5,15 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
 import { Pricing } from '../index'
 import type { PricingData } from '../types'
+
+vi.mock('@/lib/lobe-icon', () => ({ getLobeIcon: () => null }))
 
 // The details drawer pulls in `@visactor/react-vchart`, whose extensionless ESM
 // imports do not resolve under Vitest. The layout contract under test never
@@ -100,11 +102,35 @@ const PUBLIC_HERO_COPY =
   'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
 
 describe('model square layouts', () => {
+  it('restores the model list when All models clears a selection', async () => {
+    const second = 'second-test-model'
+    PRICING_PAYLOAD.data.push({
+      ...PRICING_PAYLOAD.data[0],
+      id: 2,
+      model_name: second,
+    })
+    try {
+      await renderModelSquare('console')
+      const table = within(await screen.findByRole('table'))
+      expect(await table.findByText(second)).toBeVisible()
+      fireEvent.click(
+        screen.getByRole('button', { name: 'console-layout-model' })
+      )
+      await waitFor(() => expect(table.queryByText(second)).toBeNull())
+      fireEvent.click(screen.getByRole('button', { name: 'All models' }))
+      expect(await table.findByText(second)).toBeVisible()
+      expect(table.getByText('console-layout-model')).toBeVisible()
+    } finally {
+      PRICING_PAYLOAD.data.pop()
+    }
+  })
+
   it('renders the catalog in the console shell without the public hero', async () => {
     await renderModelSquare('console')
 
     // The catalog finishes loading before the toolbar replaces its skeleton.
-    expect(await screen.findByText('console-layout-model')).toBeVisible()
+    const table = within(await screen.findByRole('table'))
+    expect(await table.findByText('console-layout-model')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Model Square' })).toBeVisible()
     expect(screen.queryByText(PUBLIC_HERO_COPY)).not.toBeInTheDocument()
     expect(
