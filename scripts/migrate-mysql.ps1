@@ -1,4 +1,4 @@
-param([switch]$Production, [switch]$FreshTarget)
+param([switch]$Production, [switch]$FreshTarget, [switch]$ReuseBackend)
 if ($Production -and $FreshTarget) { throw 'FreshTarget is for local development only' }
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -72,7 +72,13 @@ try {
         [IO.File]::WriteAllText("$dir/mysql.env", $line)
     }
     Invoke-Stack up -d --wait mysql
-    if (!$Production) { Invoke-Stack build new-api }
+    if (!$Production) {
+        if ($ReuseBackend) {
+            Invoke-Docker image inspect new-api-dev:local | Out-Null
+        } else {
+            Invoke-Stack build new-api
+        }
+    }
     Invoke-Stack --profile migration run --rm --no-deps -e "COPY_MARKER=$marker" copy-db prepare
     # No published ports, shared data mount or Redis connection for schema setup.
     $network = (Invoke-Docker inspect $pg | ConvertFrom-Json)[0].NetworkSettings.Networks.PSObject.Properties.Name |
