@@ -85,4 +85,21 @@ func TestTextSettlementRecoveryAndReplay(t *testing.T) {
 	var n int64
 	require.NoError(t, db.Model(&Log{}).Where("type = ?", LogTypeConsume).Count(&n).Error)
 	assert.EqualValues(t, 2, n)
+
+	begin("shortfall")
+	bill := entry()
+	bill.Quota = 900
+	require.NoError(t, StageTextSettlement("shortfall", 900, "ACTUAL", bill))
+	var row TextSettlement
+	require.NoError(t, db.First(&row, "request_id = ?", "shortfall").Error)
+	assert.Equal(t, 20, row.Uncollected)
+	require.NoError(t, db.First(&user, 1).Error)
+	require.NoError(t, db.First(&token, 1).Error)
+	assert.Zero(t, user.Quota)
+	assert.Zero(t, token.RemainQuota)
+	var log Log
+	require.NoError(t, db.First(&log, "request_id = ?", "shortfall").Error)
+	assert.Equal(t, 880, log.Quota)
+	_, err = (&TextSettlement{RequestID: "blocked", UserID: 1, TokenID: 1, Reserved: 1}).Begin(false)
+	assert.ErrorIs(t, err, ErrOutstanding)
 }

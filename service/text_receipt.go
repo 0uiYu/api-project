@@ -17,7 +17,7 @@ func (s *BillingSession) beginReceipt(quota int) *types.NewAPIError {
 		switch {
 		case errors.Is(err, model.ErrTokenHold):
 			return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
-		case errors.Is(err, model.ErrWalletHold), strings.Contains(err.Error(), "no active subscription"), strings.Contains(err.Error(), "subscription quota insufficient"):
+		case errors.Is(err, model.ErrOutstanding), errors.Is(err, model.ErrWalletHold), strings.Contains(err.Error(), "no active subscription"), strings.Contains(err.Error(), "subscription quota insufficient"):
 			return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 		default:
 			return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())

@@ -141,6 +141,8 @@ type RelayInfo struct {
 	// 初始免费组可为 nil；若 auto 重试切换到付费组，会在发送前创建。
 	Billing            BillingSettler
 	DurableTextBilling bool
+	TextOutputLimit    int
+	TextCandidates     int
 	UsageFrameExpected bool
 	UsageFrameReceived bool
 	// BillingSource indicates whether this request is billed from wallet quota or subscription.

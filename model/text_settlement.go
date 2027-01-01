@@ -18,6 +18,7 @@ const (
 	Refunded          = "REFUNDED"
 )
 
+var ErrOutstanding = errors.New("unpaid usage pending review")
 var ErrWalletHold = errors.New("wallet quota insufficient")
 var ErrTokenHold = errors.New("token quota insufficient")
 var ErrSettlementConflict = errors.New("settlement no longer active")
@@ -26,7 +27,9 @@ var ErrSettlementConflict = errors.New("settlement no longer active")
 // Payload temporarily stores the same metadata as the consume log.
 type TextSettlement struct {
 	RequestID        string `gorm:"primaryKey;size:64"`
-	UserID           int
+	UserID           int `gorm:"index:idx_text_debt,priority:1"`
+	Uncollected      int `gorm:"not null;default:0;index:idx_text_debt,priority:2"`
+	Reviewed         bool `gorm:"not null;default:false"`
 	TokenID          int
 	SubscriptionID   int
 	ModelName        string `gorm:"size:255"`
@@ -73,7 +76,7 @@ func (s *TextSettlement) reserve(tx *gorm.DB, n int, initial bool) error {
 }
 
 func tokenDelta(n int) map[string]any {
-	return map[string]any{"remain_quota": gorm.Expr("remain_quota - ?", n), "used_quota": gorm.Expr("used_quota + ?", n), "accessed_time": common.GetTimestamp()}
+	return map[string]any{"remain_quota": gorm.Expr("CASE WHEN unlimited_quota THEN remain_quota ELSE remain_quota - ? END", n), "used_quota": gorm.Expr("used_quota + ?", n), "accessed_time": common.GetTimestamp()}
 }
 
 func (s *TextSettlement) refresh() {
@@ -111,6 +114,19 @@ func (s *TextSettlement) Begin(subscription bool) (*SubscriptionPreConsumeResult
 		now = GetDBTimestamp()
 	}
 	err := DB.Transaction(func(tx *gorm.DB) error {
+		// Serialize admission and settlement on the same account.
+		var user User
+		if err := lockForUpdate(tx).Select("id").First(&user, s.UserID).Error; err != nil {
+			return err
+		}
+		var debt TextSettlement
+		r := tx.Select("request_id").Where("user_id = ? AND uncollected > 0 AND reviewed = ?", s.UserID, false).Limit(1).Find(&debt)
+		if r.Error != nil {
+			return r.Error
+		}
+		if r.RowsAffected > 0 {
+			return ErrOutstanding
+		}
 		if err := tx.Create(s).Error; err != nil {
 			return err
 		}
@@ -212,6 +228,33 @@ func StageTextSettlement(id string, quota int, source string, entry *Log) error 
 
 func (s *TextSettlement) apply(tx *gorm.DB, refund bool) error {
 	delta := s.Actual - s.Reserved
+	var user User
+	if err := lockForUpdate(tx.Unscoped()).Select("id", "quota").First(&user, s.UserID).Error; err != nil {
+		return err
+	}
+	if delta > 0 {
+		available := user.Quota
+		if s.SubscriptionID > 0 {
+			var sub UserSubscription
+			if err := lockForUpdate(tx).First(&sub, s.SubscriptionID).Error; err != nil {
+				return err
+			}
+			available = delta
+			if sub.AmountTotal > 0 {
+				available = int(min(int64(delta), sub.AmountTotal-sub.AmountUsed))
+			}
+		}
+		var key Token
+		if err := lockForUpdate(tx.Unscoped()).Select("remain_quota", "unlimited_quota").Where("id = ? AND user_id = ?", s.TokenID, s.UserID).First(&key).Error; err != nil {
+			return err
+		}
+		if !key.UnlimitedQuota {
+			available = min(available, key.RemainQuota)
+		}
+		extra := max(0, min(delta, available))
+		s.Uncollected = delta - extra
+		delta = extra
+	}
 	if s.SubscriptionID > 0 {
 		if err := ledgerPostConsumeUserSubscriptionDelta(tx, s.SubscriptionID, int64(delta)); err != nil {
 			return err
@@ -227,7 +270,7 @@ func (s *TextSettlement) apply(tx *gorm.DB, refund bool) error {
 		updates["quota"] = gorm.Expr("quota - ?", delta)
 	}
 	if !refund && !s.CountersExternal {
-		updates["used_quota"] = gorm.Expr("used_quota + ?", s.Actual)
+		updates["used_quota"] = gorm.Expr("used_quota + ?", s.Actual-s.Uncollected)
 		updates["request_count"] = gorm.Expr("request_count + 1")
 	}
 	if len(updates) > 0 {
@@ -248,8 +291,8 @@ func (s *TextSettlement) apply(tx *gorm.DB, refund bool) error {
 			return errors.New("settlement token missing")
 		}
 	}
-	if !refund && !s.CountersExternal && s.Actual > 0 && s.ChannelID > 0 {
-		if err := tx.Model(&Channel{}).Where("id = ?", s.ChannelID).Update("used_quota", gorm.Expr("used_quota + ?", s.Actual)).Error; err != nil {
+	if !refund && !s.CountersExternal && s.Actual > s.Uncollected && s.ChannelID > 0 {
+		if err := tx.Model(&Channel{}).Where("id = ?", s.ChannelID).Update("used_quota", gorm.Expr("used_quota + ?", s.Actual-s.Uncollected)).Error; err != nil {
 			return err
 		}
 	}
@@ -292,7 +335,7 @@ func finalizeText(id string) error {
 				s.Payload = ""
 			}
 			if !refund && common.DataExportEnabled {
-				q := QuotaData{UserID: s.UserID, Username: entry.Username, TokenID: s.TokenID, ModelName: entry.ModelName, ChannelID: s.ChannelID, UseGroup: entry.Group, NodeName: common.NodeName, CreatedAt: entry.CreatedAt - entry.CreatedAt%3600, Count: 1, Quota: s.Actual, TokenUsed: entry.InputTokens + entry.OutputTokens}
+				q := QuotaData{UserID: s.UserID, Username: entry.Username, TokenID: s.TokenID, ModelName: entry.ModelName, ChannelID: s.ChannelID, UseGroup: entry.Group, NodeName: common.NodeName, CreatedAt: entry.CreatedAt - entry.CreatedAt%3600, Count: 1, Quota: s.Actual - s.Uncollected, TokenUsed: entry.InputTokens + entry.OutputTokens}
 				if err := addSettledUsage(tx, q); err != nil {
 					return err
 				}
@@ -384,6 +427,13 @@ func addSettledUsage(tx *gorm.DB, q QuotaData) error {
 
 func (s *TextSettlement) restoreLog(entry *Log) {
 	entry.PurchaseUSD = s.Purchase
+	if s.Uncollected > 0 {
+		entry.Quota = s.Actual - s.Uncollected
+		entry.UserChargeUSD = float64(entry.Quota) / common.QuotaPerUnit
+		if entry.CostAvailable {
+			entry.ReferenceProfitUSD = entry.UserChargeUSD - entry.ReferenceCostUSD
+		}
+	}
 	if s.State == Refunded {
 		entry.Type = LogTypeError
 		entry.Quota = 0
