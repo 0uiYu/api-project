@@ -156,6 +156,7 @@ export function AdminOverviewDashboard() {
   const zh = i18n.language.startsWith('zh')
   const l = (cn: string, en: string) => (zh ? cn : en)
   const root = useRef<HTMLDivElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [theme, setTheme] = useState(() =>
     localStorage.getItem('operations-theme') === 'indigo' ? 'indigo' : 'mist'
@@ -173,7 +174,7 @@ export function AdminOverviewDashboard() {
   const goToTop = () => {
     setTour(false)
     setActiveSection('cards')
-    root.current?.scrollTo({
+    viewport.current?.scrollTo({
       top: 0,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'auto'
@@ -278,7 +279,7 @@ export function AdminOverviewDashboard() {
       setWall(fullscreen)
       setTour(false)
       if (fullscreen) {
-        root.current?.scrollTo({ top: 0 })
+        viewport.current?.scrollTo({ top: 0 })
         setActiveSection('cards')
       }
     }
@@ -286,17 +287,21 @@ export function AdminOverviewDashboard() {
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
   useEffect(() => {
-    const board = root.current
-    if (!wall || !board) return
-    const update = () => setShowTop(board.scrollTop > 160)
+    const board = viewport.current
+    if (!board) return
+    const update = () => {
+      setShowTop(board.scrollTop > 160)
+      if (board.scrollTop <= 1) setActiveSection('cards')
+    }
     update()
     board.addEventListener('scroll', update, { passive: true })
     return () => board.removeEventListener('scroll', update)
   }, [wall])
 
   useEffect(() => {
-    const board = root.current
-    if (!wall || !tour || !board) return
+    const board = viewport.current
+    const shell = root.current
+    if (!wall || !tour || !board || !shell) return
     let holdUntil = 0
     const pause = (event: Event) => {
       if (event.target instanceof Element && event.target.closest('.tour')) return
@@ -304,7 +309,7 @@ export function AdminOverviewDashboard() {
     }
     const events = ['wheel', 'pointerdown', 'pointermove', 'touchstart', 'keydown']
     for (const name of events) {
-      board.addEventListener(name, pause, { passive: true, capture: true })
+      shell.addEventListener(name, pause, { passive: true, capture: true })
     }
     const timer = window.setInterval(() => {
       if (document.hidden || dialog.current?.open) return
@@ -328,7 +333,7 @@ export function AdminOverviewDashboard() {
     return () => {
       window.clearInterval(timer)
       for (const name of events) {
-        board.removeEventListener(name, pause, true)
+        shell.removeEventListener(name, pause, true)
       }
     }
   }, [wall, tour])
@@ -532,10 +537,18 @@ export function AdminOverviewDashboard() {
                     goToTop()
                     return
                   }
-                  setActiveSection(id)
-                  const board = root.current
+                  const board = viewport.current
                   const target = board?.querySelector('#' + id)
-                  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  if (!board || !target) return
+                  setActiveSection(id)
+                  // Only move the dashboard viewport, never the admin layout.
+                  const offset = target.getBoundingClientRect().top - board.getBoundingClientRect().top
+                  board.scrollTo({
+                    top: Math.max(0, board.scrollTop + offset - 16),
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                      ? 'auto'
+                      : 'smooth',
+                  })
                 }}
               >
                 {
@@ -589,6 +602,7 @@ export function AdminOverviewDashboard() {
           </button>
         </header>
       </aside>
+      <div className='ops-viewport' ref={viewport} role='region' aria-label={title} tabIndex={0}>
       <main>
         <div className='row title'>
           <small id='date'>{today} · UTC+8</small>
@@ -1035,6 +1049,7 @@ export function AdminOverviewDashboard() {
           )}
         </footer>
       </main>
+      </div>
       {wall && showTop && (
         <button type='button' className='back-top' onClick={goToTop}>
           ↑ {l('返回顶部', 'Back to top')}
