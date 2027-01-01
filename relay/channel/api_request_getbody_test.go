@@ -416,7 +416,12 @@ func runGoAwayAfterFirstRequestServer(ln net.Listener) <-chan h2ServerResult {
 
 			if attempt == 0 {
 				err = framer.WriteGoAway(0, http2.ErrCodeNo, nil)
-				conn.Close()
+				// A full close with unread SETTINGS acknowledgments can send
+				// a TCP reset on Windows before the client receives GOAWAY.
+				defer conn.Close()
+				if tcp, ok := conn.(*net.TCPConn); ok && err == nil {
+					err = tcp.CloseWrite()
+				}
 				if err != nil {
 					res.err = err
 					return

@@ -105,7 +105,8 @@ func getChannelQuery(group string, model string, retry int) (*gorm.DB, error) {
 	return channelQuery, nil
 }
 
-func GetChannel(
+func getEligibleChannel(
+	excluded map[int]bool,
 	group string,
 	model string,
 	retry int,
@@ -117,6 +118,7 @@ func GetChannel(
 		return nil, err
 	}
 	abilities = filterAbilitiesByConstraints(abilities, model, filters)
+	abilities = lo.Filter(abilities, func(a Ability, _ int) bool { return !excluded[a.ChannelId] })
 	if len(abilities) > 0 {
 		priorities := make([]int64, 0)
 		seen := make(map[int64]bool)
@@ -141,21 +143,8 @@ func GetChannel(
 	}
 	channel := Channel{}
 	if len(abilities) > 0 {
-		// Randomly choose one
-		weightSum := uint(0)
-		for _, ability_ := range abilities {
-			weightSum += ability_.Weight + 10
-		}
-		// Randomly choose one
-		weight := common.GetRandomInt(int(weightSum))
-		for _, ability_ := range abilities {
-			weight -= int(ability_.Weight) + 10
-			//log.Printf("weight: %d, ability weight: %d", weight, *ability_.Weight)
-			if weight <= 0 {
-				channel.Id = ability_.ChannelId
-				break
-			}
-		}
+		index := weightedIndex(len(abilities), func(i int) int { return int(abilities[i].Weight) })
+		channel.Id = abilities[index].ChannelId
 	} else {
 		return nil, nil
 	}
@@ -408,4 +397,25 @@ func FixAbility() (int, int, error) {
 	}
 	InitChannelCache()
 	return successCount, failCount, nil
+}
+
+func GetChannel(group, model string, retry int, filters []dto.ChannelFilter) (*Channel, error) {
+	return getEligibleChannel(nil, group, model, retry, filters)
+}
+func weightedIndex(size int, w func(int) int) int {
+	total := 0
+	for i := range size {
+		total += max(0, w(i))
+	}
+	if total <= 0 {
+		return common.GetRandomInt(size)
+	}
+	n := common.GetRandomInt(total)
+	for i := range size {
+		n -= max(0, w(i))
+		if n < 0 {
+			return i
+		}
+	}
+	return size - 1
 }

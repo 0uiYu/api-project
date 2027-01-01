@@ -13,6 +13,7 @@ import (
 
 	common2 "github.com/0uiYu/api-project/common"
 	"github.com/0uiYu/api-project/logger"
+	"github.com/0uiYu/api-project/model"
 	"github.com/0uiYu/api-project/relay/common"
 	"github.com/0uiYu/api-project/relay/constant"
 	"github.com/0uiYu/api-project/relay/helper"
@@ -577,7 +578,31 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 			}
 		}()
 	}
+	var attempt *model.UpstreamRequestAttempt
+	if model.BusinessActive() && info != nil && info.ChannelMeta != nil && c.GetBool("record_upstream_attempt") && info.RequestId != "" {
+		a, startErr := model.StartUpstream(info.RequestId, info.RetryIndex+1, info.ChannelId, info.UpstreamModelName, info.OriginModelName)
+		if startErr != nil {
+			return nil, fmt.Errorf("upstream accounting unavailable: %w", startErr)
+		}
+		attempt = a
+		if !info.DurableTextBilling {
+			c.Set("upstream_accounting", a)
+		}
+	}
+	sentAt := time.Now()
 	resp, err := relayClient.Do(req)
+	if attempt != nil {
+		status := 0
+		provider := ""
+		if resp != nil {
+			status = resp.StatusCode
+			provider = resp.Header.Get("X-Request-Id")
+			if provider == "" {
+				provider = resp.Header.Get("Request-Id")
+			}
+		}
+		attempt.Response(status, provider, sentAt)
+	}
 	if err != nil {
 		logger.LogError(c, "do request failed: "+err.Error())
 		return nil, types.NewError(err, types.ErrorCodeDoRequestFailed, types.ErrOptionWithHideErrMsg("upstream error: do request failed"))

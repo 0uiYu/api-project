@@ -31,6 +31,17 @@ export const channelSchema = z.object({
   base_url: z.string().nullish(),
   other: z.string().default(''),
   balance: z.number().default(0), // in USD
+  operations: z
+    .object({
+      Today: z.number().nullable(),
+      Days: z.number().nullable(),
+      Paused: z.boolean(),
+      Cooling: z.boolean(),
+      Low: z.boolean(),
+      Stale: z.boolean(),
+      Unknown: z.boolean(),
+    })
+    .optional(),
   balance_updated_time: z.number(),
   models: z.string().default(''),
   group: z.string().default('default'),
@@ -363,7 +374,22 @@ export interface ChannelFormData {
 // Add Channel Request (special structure)
 // ============================================================================
 
+export type ChannelCostRule = {
+  rowKey?: string
+  Model: string
+  Mode: string
+  Currency: string
+  FX: number
+  Input?: number
+  Output?: number
+  Read?: number
+  Write?: number
+  Factor?: number
+  Fixed?: number
+}
+
 export interface AddChannelRequest {
+  cost_rules?: ChannelCostRule[]
   mode: 'single' | 'batch' | 'multi_to_single'
   multi_key_mode?: 'random' | 'polling'
   batch_add_set_key_prefix_2_name?: boolean

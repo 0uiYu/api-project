@@ -419,11 +419,25 @@ func BuildConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) 
 }
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
-	if !common.LogConsumeEnabled {
+	item, _ := c.Get("upstream_accounting")
+	attempt, _ := item.(*UpstreamRequestAttempt)
+	if !common.LogConsumeEnabled && attempt == nil {
 		return
 	}
 	logger.LogInfo(c, fmt.Sprintf("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
 	log := BuildConsumeLog(c, userId, params)
+	if attempt != nil && attempt.ChannelID == log.ChannelId && attempt.RequestID == log.RequestId {
+		s := TextSettlement{RequestID: attempt.RequestID, Attempt: attempt.Attempt, ChannelID: attempt.ChannelID, Actual: log.Quota}
+		if err := DB.Transaction(func(tx *gorm.DB) error { return s.applyAttempt(tx, log) }); err != nil {
+			logger.LogError(c, "upstream cost pending: "+err.Error())
+			log.PurchaseUSD = nil
+		} else {
+			log.PurchaseUSD = s.Purchase
+		}
+	}
+	if !common.LogConsumeEnabled {
+		return
+	}
 	username, createdAt := log.Username, log.CreatedAt
 	err := createLog(log)
 	if err != nil {

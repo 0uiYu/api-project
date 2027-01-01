@@ -225,6 +225,14 @@ func (s *responsesWSSession) runRequest(state *responsesWSCallState, message []b
 }
 
 func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState, create responsesWSCreateRequest) (apiErr *types.NewAPIError) {
+	var finishGeneration func(int, string)
+	var providerID string
+	resultStatus := 0
+	defer func() {
+		if finishGeneration != nil {
+			finishGeneration(resultStatus, providerID)
+		}
+	}()
 	policy := service.RequestPolicy(c)
 	modelName := create.Request.Model
 	started := time.Now()
@@ -275,9 +283,10 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 		if apiErr != nil {
 			return apiErr
 		}
-		if err := s.writeTarget(websocket.TextMessage, payload); err != nil {
+		finishGeneration, apiErr = s.sendGeneration(c, info, payload)
+		if apiErr != nil {
 			state.closeAfter = true
-			return types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+			return apiErr
 		}
 	} else {
 		retry := &service.RetryParam{Ctx: c, TokenGroup: common.GetContextKeyString(c, appconstant.ContextKeyUsingGroup), ModelName: modelName, RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0)}
@@ -327,9 +336,10 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			if !s.setTarget(target) {
 				return types.NewError(context.Canceled, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
 			}
-			if err := s.writeTarget(websocket.TextMessage, payload); err != nil {
+			finishGeneration, apiErr = s.sendGeneration(c, info, payload)
+			if apiErr != nil {
 				state.closeAfter = true
-				return types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+				return apiErr
 			}
 			s.lockedModel, s.lockedChannelID, s.lockedGroup = modelName, channel.Id, info.UsingGroup
 			s.lockedKey, s.lockedKeyIndex = info.ApiKey, info.ChannelMultiKeyIndex
@@ -417,6 +427,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 						continue
 					}
 					if accepted {
+						resultStatus = rejection.Status
 						if rejection.Error != nil {
 							code := ""
 							if rejection.Error.Code != nil {
@@ -440,6 +451,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 					if rejected.StatusCode < 400 || rejected.StatusCode > 599 {
 						rejected.StatusCode = http.StatusBadRequest
 					}
+					resultStatus = rejected.StatusCode
 					return rejected
 				}
 				if strings.HasPrefix(event.Type, "response.") {
@@ -450,14 +462,23 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 					accepted = true
 					if event.Response != nil && event.Response.ID != "" {
 						responseID = event.Response.ID
+						providerID = responseID
 					}
 				}
 				accumulator.Observe(&event.ResponsesStreamResponse)
 			}
 			switch event.Type {
 			case "response.completed", "response.done", "response.incomplete", "response.failed", "response.cancelled", "response.canceled":
+				resultStatus = http.StatusOK
+				if event.Type == "response.failed" {
+					resultStatus = http.StatusBadGateway
+				}
+				if event.Type == "response.cancelled" || event.Type == "response.canceled" {
+					resultStatus = 499
+				}
 				if event.Response != nil {
 					s.lastResponseID = event.Response.ID
+					providerID = event.Response.ID
 				}
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
 				state.terminal = &incoming
@@ -684,6 +705,39 @@ func (s *responsesWSSession) setTarget(target *websocket.Conn) bool {
 	}
 	s.target = target
 	return true
+}
+
+// Each response.create is billable independently, including on a reused socket.
+// Control events use writeTarget directly and cannot create a purchase.
+func (s *responsesWSSession) sendGeneration(c *gin.Context, info *relaycommon.RelayInfo, payload []byte) (func(int, string), *types.NewAPIError) {
+	var release func()
+	var attempt *appmodel.UpstreamRequestAttempt
+	if appmodel.BusinessActive() {
+		var err error
+		release, err = appmodel.AcquireChannel(info.ChannelId, info.RequestId)
+		if err != nil {
+			return nil, types.NewErrorWithStatusCode(err, types.ErrorCodeGetChannelFailed, http.StatusServiceUnavailable)
+		}
+		attempt, err = appmodel.StartUpstream(info.RequestId, 1, info.ChannelId, info.UpstreamModelName, info.OriginModelName)
+		if err != nil {
+			release()
+			return nil, types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+		}
+		c.Set("upstream_accounting", attempt)
+	}
+	start := time.Now()
+	var finish func(int, string)
+	if attempt != nil {
+		finish = func(status int, provider string) {
+			release()
+			attempt.Response(status, provider, start)
+			appmodel.ChannelHealth(attempt.ChannelID, status)
+		}
+	}
+	if err := s.writeTarget(websocket.TextMessage, payload); err != nil {
+		return finish, types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+	}
+	return finish, nil
 }
 
 func (s *responsesWSSession) writeTarget(kind int, message []byte) error {

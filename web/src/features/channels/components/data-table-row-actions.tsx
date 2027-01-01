@@ -51,6 +51,7 @@ import {
   isMultiKeyChannel,
 } from '../lib'
 import type { Channel } from '../types'
+import { ChannelBusiness } from './channel-business'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
 import { useChannels } from './channels-provider'
 
@@ -65,6 +66,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { setOpen, setCurrentRow, upstream } = useChannels()
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
+  const [business, openBusiness] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
@@ -255,6 +257,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           )}
 
           {/* Test Connection */}
+          {canEditSensitive && (
+            <DropdownMenuItem onClick={() => openBusiness(true)}>
+              {t('Channel operations')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={handleTest}>
             {t('Test Connection')}
             <DropdownMenuShortcut>
@@ -348,6 +355,18 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {business && (
+        <ChannelBusiness
+          id={channel.id}
+          name={channel.name}
+          close={() => {
+            openBusiness(false)
+            void queryClient.invalidateQueries({
+              queryKey: channelsQueryKeys.lists(),
+            })
+          }}
+        />
+      )}
       <ConfirmDialog
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}

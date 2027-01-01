@@ -27,9 +27,9 @@ var ErrSettlementConflict = errors.New("settlement no longer active")
 // Payload temporarily stores the same metadata as the consume log.
 type TextSettlement struct {
 	RequestID        string `gorm:"primaryKey;size:64"`
-	UserID           int `gorm:"index:idx_text_debt,priority:1"`
-	Uncollected      int `gorm:"not null;default:0;index:idx_text_debt,priority:2"`
-	Reviewed         bool `gorm:"not null;default:false"`
+	UserID           int    `gorm:"index:idx_text_debt,priority:1"`
+	Uncollected      int    `gorm:"not null;default:0;index:idx_text_debt,priority:2"`
+	Reviewed         bool   `gorm:"not null;default:false"`
 	TokenID          int
 	SubscriptionID   int
 	ModelName        string `gorm:"size:255"`
@@ -114,7 +114,7 @@ func (s *TextSettlement) Begin(subscription bool) (*SubscriptionPreConsumeResult
 		now = GetDBTimestamp()
 	}
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		// Serialize admission and settlement on the same account.
+		// Serialize admission with settlement before taking a consistent debt snapshot.
 		var user User
 		if err := lockForUpdate(tx).Select("id").First(&user, s.UserID).Error; err != nil {
 			return err
@@ -199,7 +199,7 @@ func StageTextSettlement(id string, quota int, source string, entry *Log) error 
 	values := map[string]any{"state": state, "source": source, "actual": quota, "due": due}
 	// Audio requests routed through chat already maintain their own usage counters.
 	values["counters_external"] = entry == nil && source == "ACTUAL"
-	if entry != nil && (common.LogConsumeEnabled || common.DataExportEnabled) {
+	if entry != nil && (common.LogConsumeEnabled || common.DataExportEnabled || BusinessActive()) {
 		entry.RequestId = id
 		data, err := common.Marshal(entry)
 		if err != nil {
@@ -325,6 +325,11 @@ func finalizeText(id string) error {
 			if err := common.UnmarshalJsonStr(s.Payload, &entry); err != nil {
 				return err
 			}
+			if !refund {
+				if err := s.applyAttempt(tx, &entry); err != nil {
+					return err
+				}
+			}
 			s.restoreLog(&entry)
 			if !common.LogConsumeEnabled {
 				s.Payload = ""
@@ -405,6 +410,9 @@ func RecoverTextSettlements() error {
 
 func RunTextRecovery() {
 	for {
+		if err := SyncReviewedCosts(); err != nil {
+			common.SysError("purchase log sync: " + err.Error())
+		}
 		if err := RecoverTextSettlements(); err != nil {
 			common.SysError("settlement recovery: " + err.Error())
 		}

@@ -152,7 +152,7 @@ function DashboardClock({ onDay }: { onDay: (day: string) => void }) {
   return <time>{new Date(stamp + 28800000).toISOString().slice(11, 19)}</time>
 }
 export function AdminOverviewDashboard() {
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const zh = i18n.language.startsWith('zh')
   const l = (cn: string, en: string) => (zh ? cn : en)
   const root = useRef<HTMLDivElement>(null)
@@ -418,10 +418,19 @@ export function AdminOverviewDashboard() {
     const logs = channelLogs.get(c.Id)
     const fresh =
       c.BalanceUpdatedTime > 0 &&
-      Date.now() / 1000 - c.BalanceUpdatedTime < 86400
+      (c.Manual || Date.now() / 1000 - c.BalanceUpdatedTime < 86400)
     let status: string | null = null
     if (c.Status !== 1) {
       status = l('已停用', 'Disabled')
+    } else if (c.Risk) {
+      const reasons = []
+      if (c.Risk === 'paused') reasons.push(t('Paused'))
+      if (c.Risk === 'low') reasons.push(t('Low balance'))
+      if (c.Risk === 'cooling') reasons.push(c.RateLimited ? t('Upstream rate limit') : t('Repeated upstream failures'))
+      if (c.SyncFailed || c.Risk === 'sync') reasons.push(t('Balance sync failed'))
+      if (c.BelowCost || c.Risk === 'loss') reasons.push(t('Negative margin'))
+      if (c.Pending) reasons.push(t('Pending purchase costs: {{count}}', { count: c.Pending }))
+      status = reasons.join(' · ')
     } else if (!fresh) {
       status = l('余额待更新', 'Balance stale')
     } else if (c.Balance <= 0) {
@@ -446,6 +455,9 @@ export function AdminOverviewDashboard() {
       : null
   const cover = balance != null && expected ? balance / expected : null
   const alerts: ReactNode[] = []
+  if (f && !channels.some(c => c.Status === 1 && !['paused','cooling'].includes(c.Risk || ''))) {
+    alerts.push(<span key="no-channel">{t('No available upstream channels')}</span>)
+  }
   for (const m of models) {
     if (m.profit != null && m.profit < 0) {
       alerts.push(
@@ -456,7 +468,7 @@ export function AdminOverviewDashboard() {
     }
   }
   for (const c of channels) {
-    if (c.Status === 3 || (c.Status === 1 && c.status && c.fresh)) {
+    if (c.Status === 3 || (c.Status === 1 && c.status && (c.fresh||c.Risk))) {
       alerts.push(
         <Link key={c.Id} to='/channels' search={{ filter: c.Name }}>
           {c.Name} · {c.status} ↗
@@ -1023,7 +1035,7 @@ export function AdminOverviewDashboard() {
                     <Link key={c.Id} to='/channels' search={{ filter: c.Name }}>
                       {c.Name}
                     </Link>,
-                    c.fresh ? money(c.Balance) : '—',
+                    c.fresh ? (c.Manual?'≈ ':'')+money(c.Balance) : '—',
                     money(costs(a, reference)),
                     percent(
                       r?.ErrorsEnabled && a && a.Calls + a.Failures > 0

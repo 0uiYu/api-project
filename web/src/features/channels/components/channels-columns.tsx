@@ -34,7 +34,7 @@ import {
   formatQuotaWithCurrency,
   getCurrencyLabel,
 } from '@/lib/currency'
-import { formatTimestampToDate } from '@/lib/format'
+import { formatNumber, formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 import { truncateText } from '@/lib/utils'
@@ -454,6 +454,8 @@ export function BalanceCell({ channel }: { channel: Channel }) {
     }
   }
   let remainingBadgeLabel = sensitiveVisible ? remainingDisplay : SENSITIVE_MASK
+  const operations = sensitiveVisible ? channel.operations : undefined
+  if (operations?.Unknown) remainingBadgeLabel = '—'
   if (sensitiveVisible && isUpdating) {
     remainingBadgeLabel = t('Updating...')
   } else if (sensitiveVisible && channel.type === 57) {
@@ -468,6 +470,8 @@ export function BalanceCell({ channel }: { channel: Channel }) {
     remainingTooltipLabel = t('Click to view Codex usage')
   } else if (isInferenceChannel) {
     remainingTooltipLabel = inferenceStatusLabel
+  } else if (operations?.Unknown) {
+    remainingTooltipLabel = t('No balance')
   }
   let remainingBadgeVariant: StatusBadgeProps['variant'] = variant
   if (channel.type === 57 || isInferenceChannel) {
@@ -527,11 +531,35 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           />
           <TooltipContent>
             <p>{remainingTooltipLabel}</p>
+            {operations && (
+              <>
+                <p>
+                  {t('Today’s purchase cost')} ·{' '}
+                  {operations.Today == null
+                    ? '—'
+                    : formatCurrencyFromUSD(
+                        operations.Today,
+                        balanceFormatOptions
+                      )}
+                </p>
+                <p>
+                  {t('Days left')} · {formatNumber(operations.Days, locale)}
+                </p>
+                {operations.Stale && <p>{t('Balance may be stale')}</p>}
+              </>
+            )}
             {channel.type !== 57 && !isInferenceChannel && (
               <p>{t('Click to update balance')}</p>
             )}
           </TooltipContent>
         </Tooltip>
+        {operations?.Paused && (
+          <span className='text-destructive text-xs'>{t('Paused')}</span>
+        )}
+        {operations?.Cooling && <span className='text-xs'>{t('Cooling')}</span>}
+        {operations?.Low && !operations.Paused && (
+          <span className='text-xs'>{t('Low balance')}</span>
+        )}
       </div>
 
       <CodexUsageDialog

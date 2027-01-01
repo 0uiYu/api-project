@@ -927,6 +927,8 @@ export function parseTaskResult() { return {}; }
 				require.NoError(t, err)
 				require.NoError(t, model.UpdateModelPricing([]model.ModelPricingChange{{ModelName: exact.ModelName, ExpectedVersion: priceBefore.Entries[0].Version, Pricing: model.PricingValues{"ModelPrice": float64(0)}}}))
 				exact.ModelName = "matrix-renamed"
+				exact.OfficialInputPrice = common.GetPointer(1.0)
+				exact.OfficialOutputPrice = common.GetPointer(2.0)
 				exact.Endpoints = `{"openai":{"path":"/v1/chat/completions","method":"POST"}}`
 				response := modelManagementRequest(t, UpdateModelMeta, http.MethodPut, "/api/models/", exact, nil)
 				assert.Contains(t, response.Body.String(), `"success":true`)

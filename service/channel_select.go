@@ -147,7 +147,7 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			}
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			channel, _ = model.GetRandomSatisfiedChannel(
+			channel, _ = model.SelectAvailableChannel(param.Ctx.GetStringSlice("use_channel"),
 				autoGroup,
 				param.ModelName,
 				priorityRetry,
@@ -190,7 +190,7 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			break
 		}
 	} else {
-		channel, err = model.GetRandomSatisfiedChannel(
+		channel, err = model.SelectAvailableChannel(param.Ctx.GetStringSlice("use_channel"),
 			param.TokenGroup,
 			param.ModelName,
 			param.GetRetry(),

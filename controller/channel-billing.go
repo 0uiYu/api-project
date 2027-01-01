@@ -600,6 +600,35 @@ func UpdateChannelBalance(c *gin.Context) {
 		})
 		return
 	}
+	if model.BusinessActive() {
+		b, loadErr := model.BusinessFor(model.DB, id)
+		if loadErr != nil {
+			common.ApiError(c, loadErr)
+			return
+		}
+		cfg, loadErr := b.Settings()
+		if loadErr != nil {
+			common.ApiError(c, loadErr)
+			return
+		}
+		if cfg.Monitor == "manual" {
+			c.JSON(http.StatusOK, gin.H{"success": true, "balance": b.Amount})
+			return
+		}
+		if cfg.Monitor == "api" {
+			if err = pollBalance(channel, b.Version); err != nil {
+				common.ApiError(c, err)
+				return
+			}
+			b, err = model.BusinessFor(model.DB, id)
+			if err != nil {
+				common.ApiError(c, err)
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{"success": true, "balance": b.Amount})
+			return
+		}
+	}
 	result, err := updateChannelBalance(channel)
 	if err != nil {
 		common.ApiError(c, err)
@@ -623,6 +652,15 @@ func updateAllChannelsBalance() error {
 		return err
 	}
 	for _, channel := range channels {
+		if model.BusinessActive() {
+			b, e := model.BusinessFor(model.DB, channel.Id)
+			if e != nil {
+				return e
+			}
+			if cfg, e := b.Settings(); e != nil || cfg.Monitor != "" {
+				continue
+			}
+		}
 		if channel.Status != common.ChannelStatusEnabled {
 			continue
 		}

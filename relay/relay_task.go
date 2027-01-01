@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/0uiYu/api-project/common"
 	"github.com/0uiYu/api-project/constant"
@@ -345,7 +346,30 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	}
 
 	// 9. 发送请求
+	var purchase *model.UpstreamRequestAttempt
+	if model.BusinessActive() {
+		release, slotErr := model.AcquireChannel(info.ChannelId, info.RequestId)
+		if slotErr != nil {
+			return nil, service.TaskErrorWrapperLocal(slotErr, "channel_capacity", http.StatusServiceUnavailable)
+		}
+		defer release()
+		purchase, err = model.StartUpstream(info.RequestId, info.RetryIndex+1, info.ChannelId, info.UpstreamModelName, info.OriginModelName)
+		if err != nil {
+			return nil, service.TaskErrorWrapperLocal(err, "purchase_unavailable", http.StatusInternalServerError)
+		}
+		c.Set("upstream_accounting", purchase)
+	}
+	started := time.Now()
 	resp, err := adaptor.DoRequest(c, info, requestBody)
+	if purchase != nil {
+		status, provider := 0, ""
+		if resp != nil {
+			status = resp.StatusCode
+			provider = resp.Header.Get("X-Request-Id")
+		}
+		purchase.Response(status, provider, started)
+		model.ChannelHealth(info.ChannelId, status)
+	}
 	if err != nil {
 		return nil, service.TaskErrorWrapper(err, "do_request_failed", http.StatusInternalServerError)
 	}

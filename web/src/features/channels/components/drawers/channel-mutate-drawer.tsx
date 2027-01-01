@@ -36,6 +36,7 @@ import { type SubmitErrorHandler, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   sideDrawerContentClassName,
   sideDrawerFooterClassName,
@@ -187,7 +188,8 @@ import {
   assessBaseUrlTrust,
   nextTaskPluginBaseUrl,
 } from '../../lib/task-plugin-base-url'
-import type { Channel } from '../../types'
+import type { Channel, ChannelCostRule } from '../../types'
+import { ChannelBusiness, ChannelCosts } from '../channel-business'
 import { ChannelPluginExtensions } from '../channel-plugin-extensions'
 import { ChannelQuickOptions } from '../channel-quick-options'
 import { ChannelTypeLogo } from '../channel-type-badge'
@@ -411,6 +413,9 @@ export function ChannelMutateDrawer({
   const initialModelsRef = useRef<string[]>([])
   const initialModelMappingRef = useRef<string>('')
   const initialStatusCodeMappingRef = useRef<string>('')
+  const [costRules, setCostRules] = useState<ChannelCostRule[]>([])
+  const [draftCosts, setDraftCosts] = useState<ChannelCostRule[] | null>(null)
+  const [businessOpen, setBusinessOpen] = useState(false)
   const [statusCodeRiskOpen, setStatusCodeRiskOpen] = useState(false)
   const [statusCodeRiskDetailItems, setStatusCodeRiskDetailItems] = useState<
     string[]
@@ -1008,6 +1013,9 @@ export function ChannelMutateDrawer({
   useEffect(() => {
     if (!open) {
       setModelConfiguration(null)
+      setCostRules([])
+      setDraftCosts(null)
+      setBusinessOpen(false)
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
       loadedForm.current = null
       setProviderTarget(null)
@@ -1574,6 +1582,7 @@ export function ChannelMutateDrawer({
   }, [])
 
   const channelMutation = useChannelMutateForm({
+    costRules,
     currentRow,
     isEditing,
     isMultiKeyChannel,
@@ -4892,7 +4901,52 @@ export function ChannelMutateDrawer({
             </form>
           </Form>
 
+          {businessOpen && channelId && (
+            <ChannelBusiness
+              id={channelId}
+              name={currentRow?.name ?? ''}
+              close={() => {
+                setBusinessOpen(false)
+                void queryClient.invalidateQueries({
+                  queryKey: channelsQueryKeys.lists(),
+                })
+              }}
+            />
+          )}
+          {draftCosts && (
+            <ConfirmDialog
+              open
+              onOpenChange={(v) => {
+                if (!v) setDraftCosts(null)
+              }}
+              title={t('Costs')}
+              desc={t(
+                'Cost rules do not change customer billing. Amounts in USD.'
+              )}
+              className='max-h-[90vh] overflow-y-auto sm:max-w-3xl'
+              confirmText={t('Apply')}
+              handleConfirm={() => {
+                setCostRules(draftCosts)
+                setDraftCosts(null)
+              }}
+            >
+              <ChannelCosts rules={draftCosts} onChange={setDraftCosts} />
+            </ConfirmDialog>
+          )}
           <SheetFooter className={sideDrawerFooterClassName()}>
+            {!showProviderPicker && canEditSensitive && (
+              <Button
+                variant='outline'
+                type='button'
+                disabled={isSubmitting}
+                onClick={() => {
+                  if (isEditing) setBusinessOpen(true)
+                  else setDraftCosts(costRules)
+                }}
+              >
+                {t('Costs')}
+              </Button>
+            )}
             {showProviderPicker && providerTarget ? (
               <Button
                 type='button'

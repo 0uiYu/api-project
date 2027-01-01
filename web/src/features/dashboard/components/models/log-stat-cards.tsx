@@ -172,12 +172,10 @@ export function LogStatCards(props: LogStatCardsProps) {
       2,
       0,
       ...financials.map(({ title, amount, icon, percent }) => {
-        const value =
-          amount == null
-            ? '—'
-            : percent
-              ? (amount * 100).toFixed(2) + '%'
-              : usd.format(amount)
+        let value = '—'
+        if (amount != null) {
+          value = percent ? `${(amount * 100).toFixed(2)}%` : usd.format(amount)
+        }
         return {
           title,
           value,

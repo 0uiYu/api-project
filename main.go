@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -120,6 +121,8 @@ func main() {
 
 	// 数据看板
 	go model.UpdateQuotaData()
+	model.EnableChannelBusiness()
+	go controller.MonitorChannels()
 	go model.RunTextRecovery()
 
 	if os.Getenv("CHANNEL_UPDATE_FREQUENCY") != "" {
@@ -213,7 +216,7 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:    ":" + port,
+		Addr:    net.JoinHostPort(os.Getenv("GATEWAY_BIND_HOST"), port),
 		Handler: server,
 	}
 

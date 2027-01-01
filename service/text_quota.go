@@ -452,7 +452,8 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 
 	session, _ := relayInfo.Billing.(*BillingSession)
 	durable := session != nil && session.ledger
-	if summary.FixedPriceBilling && originUsage == nil {
+	// Estimated token counts do not change the charge of a fixed-price request.
+	if summary.FixedPriceBilling && usageSource != "ACTUAL" {
 		usageSource = "FIXED"
 	}
 	if !summary.hasBillableUsage() {

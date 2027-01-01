@@ -3,8 +3,8 @@ package model
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -114,15 +114,36 @@ func SyncChannelCache(frequency int) {
 	}
 }
 
-func GetRandomSatisfiedChannel(
+func GetRandomSatisfiedChannel(group, model string, retry int, filters []dto.ChannelFilter) (*Channel, error) {
+	return SelectAvailableChannel(nil, group, model, retry, filters)
+}
+func SelectAvailableChannel(
+	used []string,
 	group string,
 	model string,
 	retry int,
 	filters []dto.ChannelFilter,
 ) (*Channel, error) {
+	excluded := map[int]bool{}
+	if len(used) > 0 {
+		retry = 0
+	}
+	for _, key := range used {
+		id, _ := strconv.Atoi(key)
+		excluded[id] = true
+	}
+	if BusinessActive() {
+		var ids []int
+		if err := DB.Model(&ChannelBusiness{}).Where("paused = ? OR cool_until > ?", true, common.GetTimestamp()).Pluck("channel_id", &ids).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			excluded[id] = true
+		}
+	}
 	// if memory cache is disabled, get channel directly from database
 	if !common.MemoryCacheEnabled {
-		return GetChannel(group, model, retry, filters)
+		return getEligibleChannel(excluded, group, model, retry, filters)
 	}
 
 	channelSyncLock.RLock()
@@ -137,6 +158,15 @@ func GetRandomSatisfiedChannel(
 		channels, _ = filterCandidateIDs(group2model2channels[group][normalizedModel], model, filters)
 	}
 
+	if len(excluded) > 0 {
+		kept := make([]int, 0, len(channels))
+		for _, id := range channels {
+			if !excluded[id] {
+				kept = append(kept, id)
+			}
+		}
+		channels = kept
+	}
 	if len(channels) == 0 {
 		return nil, nil
 	}
@@ -168,12 +198,12 @@ func GetRandomSatisfiedChannel(
 	targetPriority := int64(sortedUniquePriorities[retry])
 
 	// get the priority for the given retry number
-	var sumWeight = 0
+
 	var targetChannels []*Channel
 	for _, channelId := range channels {
 		if channel, ok := channelsIDM[channelId]; ok {
 			if channel.GetPriority() == targetPriority {
-				sumWeight += channel.GetWeight()
+
 				targetChannels = append(targetChannels, channel)
 			}
 		} else {
@@ -185,35 +215,8 @@ func GetRandomSatisfiedChannel(
 		return nil, errors.New(fmt.Sprintf("no channel found, group: %s, model: %s, priority: %d", group, model, targetPriority))
 	}
 
-	// smoothing factor and adjustment
-	smoothingFactor := 1
-	smoothingAdjustment := 0
-
-	if sumWeight == 0 {
-		// when all channels have weight 0, set sumWeight to the number of channels and set smoothing adjustment to 100
-		// each channel's effective weight = 100
-		sumWeight = len(targetChannels) * 100
-		smoothingAdjustment = 100
-	} else if sumWeight/len(targetChannels) < 10 {
-		// when the average weight is less than 10, set smoothing factor to 100
-		smoothingFactor = 100
-	}
-
-	// Calculate the total weight of all channels up to endIdx
-	totalWeight := sumWeight * smoothingFactor
-
-	// Generate a random value in the range [0, totalWeight)
-	randomWeight := rand.Intn(totalWeight)
-
-	// Find a channel based on its weight
-	for _, channel := range targetChannels {
-		randomWeight -= channel.GetWeight()*smoothingFactor + smoothingAdjustment
-		if randomWeight < 0 {
-			return channel, nil
-		}
-	}
-	// return null if no channel is not found
-	return nil, errors.New("channel not found")
+	i := weightedIndex(len(targetChannels), func(i int) int { return targetChannels[i].GetWeight() })
+	return targetChannels[i], nil
 }
 
 func CacheGetChannel(id int) (*Channel, error) {

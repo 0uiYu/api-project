@@ -72,6 +72,12 @@ export type Channel = {
   Status: number
   Balance: number
   BalanceUpdatedTime: number
+ Manual?:boolean
+ Risk?:string
+ Pending?:number
+ RateLimited?: boolean
+ BelowCost?: boolean
+ SyncFailed?: boolean
   TestTime: number
   ResponseTime: number
 }

@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/0uiYu/api-project/model"
 	"github.com/0uiYu/api-project/pkg/wsmanager"
 	relaycommon "github.com/0uiYu/api-project/relay/common"
 	"github.com/0uiYu/api-project/relaykit/dto"
@@ -28,7 +29,24 @@ func WssHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types.
 	//requestBody = bytes.NewBuffer(firstWssRequest.([]byte))
 
 	statusCodeMappingStr := c.GetString("status_code_mapping")
+	var attempt *model.UpstreamRequestAttempt
+	if model.BusinessActive() {
+		var err error
+		attempt, err = model.StartUpstream(info.RequestId, info.RetryIndex+1, info.ChannelId, info.UpstreamModelName, info.OriginModelName)
+		if err != nil {
+			return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+		}
+		c.Set("upstream_accounting", attempt)
+	}
+	start := time.Now()
 	resp, err := adaptor.DoRequest(c, info, nil)
+	if attempt != nil {
+		status := 0
+		if err == nil && resp != nil {
+			status = 200
+		}
+		attempt.Response(status, "", start)
+	}
 	if err != nil {
 		return types.NewError(err, types.ErrorCodeDoRequestFailed)
 	}

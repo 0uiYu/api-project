@@ -412,6 +412,9 @@ func TestSharedTaskBillingExpressionSelectionAndFrozenSettlement(t *testing.T) {
 // failures that keep the upstream status and body.
 func TestRelayTaskSubmitAcceptsAnySuccessfulUpstreamStatus(t *testing.T) {
 	service.InitHttpClient()
+	db := setupRelayChannelDB(t)
+	t.Cleanup(model.EnableChannelBusiness())
+	require.NoError(t, db.AutoMigrate(&model.UpstreamRequestAttempt{}, &model.ChannelBusiness{}))
 	const source = `
 export const meta = {apiVersion:1,key:"status-echo",name:"Status Echo",version:"1.0.0",author:{name:"Test"},models:["declared-model"],fetchMode:"per_task"};
 export function buildSubmitRequest(ctx) { return {url: ctx.baseUrl+"/submit", method:"POST", body:{model: ctx.model}, action:"text_to_video"}; }
@@ -451,7 +454,22 @@ export function parseTaskResult() { return {status:"SUCCESS"}; }
 			info.Billing = &imageReservation{limit: 1 << 30}
 			pinMappingOrderPlugin(t, c, source)
 
+			info.RequestId = "submission-" + strconv.Itoa(tc.status)
+			c.Set(common.RequestIdKey, info.RequestId)
 			result, taskErr := RelayTaskSubmit(c, info)
+			var attempt model.UpstreamRequestAttempt
+			require.NoError(t, db.Where("request_id=?", info.RequestId).First(&attempt).Error)
+			assert.Equal(t, tc.status, attempt.Status)
+			assert.Nil(t, attempt.Cost)
+			task := model.Task{ChannelId: info.ChannelId}
+			task.PrivateData.Execution = service.TaskExecutionSnapshotFromContext(c)
+			task.UpdateAttemptCharge(45)
+			require.NoError(t, db.First(&attempt, attempt.ID).Error)
+			if tc.status/100 == 2 {
+				assert.Equal(t, 45, attempt.Charge)
+			} else {
+				assert.Zero(t, attempt.Charge)
+			}
 			if tc.wantCode != "" {
 				require.NotNil(t, taskErr)
 				assert.Equal(t, tc.wantCode, taskErr.Code)

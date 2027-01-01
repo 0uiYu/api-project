@@ -832,8 +832,12 @@ func newAuditTestDatabase(t *testing.T, kind, dsn string) (*gorm.DB, string) {
 	t.Helper()
 	if kind == "sqlite" {
 		path := t.TempDir() + "/audit.db"
-		db, err := gorm.Open(sqlite.Open(path), &gorm.Config{})
+		// Match the gateway SQLite locking policy for concurrent proof consumption.
+		db, err := gorm.Open(sqlite.Open(path+"?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate"), &gorm.Config{})
 		require.NoError(t, err)
+		conn, err := db.DB()
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, conn.Close()) })
 		return db, path
 	}
 	require.NotEmpty(t, dsn)
@@ -1076,6 +1080,9 @@ func TestAuditDatabaseMatrix(t *testing.T) {
 					}
 					for range 2 {
 						require.NoError(t, model.InitDB())
+						pool, err := model.DB.DB()
+						require.NoError(t, err)
+						t.Cleanup(func() { require.NoError(t, pool.Close()) })
 						require.NoError(t, model.InitLogDB())
 					}
 					if !upgrade {
