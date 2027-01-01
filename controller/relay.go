@@ -145,6 +145,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 	}()
 
+	relayInfo.DurableTextBilling = relayInfo.TracksTextUsage() && !relayInfo.IsPlayground && relayInfo.TokenId > 0
 	if newAPIError = relay.PrepareRequestBilling(c, relayInfo); newAPIError != nil {
 		return
 	}
@@ -167,6 +168,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		relayInfo.PerformanceBusinessRejection = false
 		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.RetryIndex = retryParam.GetRetry()
+		relayInfo.UsageFrameExpected, relayInfo.UsageFrameReceived = false, false
+		if relayInfo.RetryIndex > 0 {
+			common.SetContextKey(c, constant.ContextKeyLocalCountTokens, false)
+			c.Set(common.UpstreamRequestIdKey, "")
+		}
 		channel, channelErr := getChannel(c, relayInfo, retryParam)
 		if channelErr != nil {
 			logger.LogError(c, channelErr.Error())
@@ -179,6 +185,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			break
 		}
 
+		if relayInfo.DurableTextBilling && relayInfo.Billing != nil {
+			if err := model.MarkTextAttempt(relayInfo.RequestId, channel.Id, relayInfo.RetryIndex+1); err != nil {
+				newAPIError = types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+				break
+			}
+		}
 		bodyStorage, bodyErr := common.GetBodyStorage(c)
 		if bodyErr != nil {
 			// Ensure consistent 413 for oversized bodies even when error occurs later (e.g., retry path)
@@ -215,7 +227,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)
 		processChannelError(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, relayInfo)
 
-		if decision.Action != "retry" {
+		if c.Request.Context().Err() != nil || decision.Action != "retry" {
 			break
 		}
 	}

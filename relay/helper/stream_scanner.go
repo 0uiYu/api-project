@@ -88,6 +88,10 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 
 	// 无条件新建 StreamStatus
 	info.StreamStatus = relaycommon.NewStreamStatus()
+	drain := info.TracksTextUsage() && info.IsStream
+	if drain {
+		c.Set("collect_upstream_usage", true)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -243,7 +247,16 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			wg.Done()
 		}()
 
+		remaining := min(1048576, max(1024, common.GetEnvOrDefault("USAGE_DRAIN_BYTES", 65536)))
 		for scanner.Scan() {
+			if drain && c.Request.Context().Err() != nil {
+				info.StreamStatus.DrainedBytes += len(scanner.Bytes()) + 1
+				remaining -= len(scanner.Bytes()) + 1
+				if remaining < 0 {
+					info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, fmt.Errorf("usage drain byte limit"))
+					return
+				}
+			}
 			// 检查是否需要停止
 			select {
 			case <-stopChan:
@@ -302,12 +315,25 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	case <-stopChan:
 		// EndReason already set by the goroutine that triggered stopChan
 	case <-c.Request.Context().Done():
+		if drain {
+			timer := time.NewTimer(UsageGrace())
+			defer timer.Stop()
+			select {
+			case <-stopChan:
+			case <-timer.C:
+				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, c.Request.Context().Err())
+			}
+			break
+		}
 		// 客户端断开：立即 cleanup 关闭上游 resp.Body，解除 scanner 阻塞并让上游停止生成，
 		// 避免为已放弃的请求继续消费上游 token。
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, c.Request.Context().Err())
 	}
 
 	cleanup()
+	if drain {
+		info.StreamStatus.ClientDisconnected = c.Request.Context().Err() != nil
+	}
 	if info.StreamStatus.IsNormalEnd() && !info.StreamStatus.HasErrors() {
 		logger.LogInfo(c, fmt.Sprintf("stream ended: %s", info.StreamStatus.Summary()))
 	} else {

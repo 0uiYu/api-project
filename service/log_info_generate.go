@@ -166,6 +166,10 @@ func appendStreamStatus(relayInfo *relaycommon.RelayInfo, other *model.LogOther)
 		"status":     status,
 		"end_reason": string(ss.EndReason),
 	}
+	if ss.ClientDisconnected {
+		streamInfo["client_disconnected"] = true
+		streamInfo["post_disconnect_sse_bytes"] = ss.DrainedBytes
+	}
 	if outcome := ss.ResponseOutcome(); outcome != "" {
 		streamInfo["response_status"] = outcome
 	}

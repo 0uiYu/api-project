@@ -220,6 +220,9 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 			hasBillableUsageMetadata = true
 		}
 
+		if c.GetBool("collect_upstream_usage") && c.Request.Context().Err() != nil {
+			return
+		}
 		if !callback(data, &geminiResponse) {
 			if isGeminiDownstreamStop(c, info) {
 				sr.Stop(nil)
@@ -231,6 +234,8 @@ func geminiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	})
 	info.StreamStatus.RequireTerminal()
 
+	info.UsageFrameExpected = true
+	info.UsageFrameReceived = hasBillableUsageMetadata && info.StreamStatus.ResponseOutcome() == string(relaycommon.ResponseOutcomeCompleted)
 	if !hasBillableUsageMetadata {
 		if info.ReceivedResponseCount > 0 {
 			usage = service.ResponseText2Usage(c, responseText.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())

@@ -41,9 +41,11 @@ type StreamErrorEntry struct {
 }
 
 type StreamStatus struct {
-	EndReason StreamEndReason
-	EndError  error
-	endOnce   sync.Once
+	ClientDisconnected bool
+	DrainedBytes       int
+	EndReason          StreamEndReason
+	EndError           error
+	endOnce            sync.Once
 
 	mu         sync.Mutex
 	Errors     []StreamErrorEntry

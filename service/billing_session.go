@@ -29,6 +29,7 @@ import (
 type BillingSession struct {
 	relayInfo        *relaycommon.RelayInfo
 	funding          FundingSource
+	ledger           bool
 	preConsumedQuota int  // 实际预扣额度（信任用户可能为 0）
 	tokenConsumed    int  // 令牌额度实际扣减量
 	extraReserved    int  // 发送前补充预扣的额度（订阅退款时需要单独回滚）
@@ -43,6 +44,9 @@ type BillingSession struct {
 // 资金来源和令牌额度分两步提交：若资金来源已提交但令牌调整失败，
 // 会标记 fundingSettled 防止 Refund 对已提交的资金来源执行退款。
 func (s *BillingSession) Settle(actualQuota int) error {
+	if s.ledger {
+		return s.commitReceipt(actualQuota, "ACTUAL", nil)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.settled {
@@ -91,6 +95,12 @@ func (s *BillingSession) Refund(c *gin.Context) {
 	}
 	s.refunded = true
 	s.mu.Unlock()
+	if s.ledger {
+		if err := model.StageTextSettlement(s.relayInfo.RequestId, 0, "FAILED", nil); err != nil {
+			logger.LogError(c, "failed to release text reservation: "+err.Error())
+		}
+		return
+	}
 
 	logger.LogInfo(c, fmt.Sprintf("用户 %d 请求失败, 返还预扣费（token_quota=%s, funding=%s）",
 		s.relayInfo.UserId,
@@ -138,6 +148,9 @@ func (s *BillingSession) needsRefundLocked() bool {
 		// fundingSettled 时资金来源已提交结算，不能再退预扣费
 		return false
 	}
+	if s.ledger {
+		return true
+	}
 	if s.tokenConsumed > 0 {
 		return true
 	}
@@ -171,6 +184,16 @@ func (s *BillingSession) Reserve(targetQuota int) error {
 		return nil
 	}
 
+	if s.ledger {
+		if err := model.ReserveTextDelta(s.relayInfo.RequestId, targetQuota); err != nil {
+			return err
+		}
+		s.preConsumedQuota = targetQuota
+		s.tokenConsumed = targetQuota
+		s.extraReserved += delta
+		s.syncRelayInfo()
+		return nil
+	}
 	if err := s.reserveFunding(delta, imageRequest); err != nil {
 		return err
 	}
@@ -199,7 +222,7 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 	effectiveQuota := quota
 
 	// ---- 信任额度旁路 ----
-	if s.shouldTrust(c) {
+	if !s.relayInfo.DurableTextBilling && s.shouldTrust(c) {
 		s.trusted = true
 		effectiveQuota = 0
 		logger.LogInfo(c, fmt.Sprintf("用户 %d 额度充足, 信任且不需要预扣费 (funding=%s)", s.relayInfo.UserId, s.funding.Source()))
@@ -207,6 +230,9 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 		logger.LogInfo(c, fmt.Sprintf("用户 %d 需要预扣费 %s (funding=%s)", s.relayInfo.UserId, logger.FormatQuota(effectiveQuota), s.funding.Source()))
 	}
 
+	if s.relayInfo.DurableTextBilling {
+		return s.beginReceipt(effectiveQuota)
+	}
 	// ---- 1) 预扣令牌额度 ----
 	if effectiveQuota > 0 {
 		if err := PreConsumeTokenQuota(s.relayInfo, effectiveQuota); err != nil {

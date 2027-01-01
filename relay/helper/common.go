@@ -26,6 +26,9 @@ func FlushWriter(c *gin.Context) (err error) {
 	}
 
 	if requestContextDone(c) {
+		if c.GetBool("collect_upstream_usage") {
+			return nil
+		}
 		return fmt.Errorf("request context done: %w", c.Request.Context().Err())
 	}
 
@@ -86,6 +89,9 @@ func ClaudeChunkData(c *gin.Context, resp dto.ClaudeResponse, data string) {
 
 func ResponseChunkData(c *gin.Context, resp dto.ResponsesStreamResponse, data string) error {
 	if requestContextDone(c) {
+		if c.GetBool("collect_upstream_usage") {
+			return nil
+		}
 		return fmt.Errorf("request context done: %w", c.Request.Context().Err())
 	}
 
@@ -100,6 +106,9 @@ func StringData(c *gin.Context, str string) error {
 	}
 
 	if requestContextDone(c) {
+		if c.GetBool("collect_upstream_usage") {
+			return nil
+		}
 		return fmt.Errorf("request context done: %w", c.Request.Context().Err())
 	}
 

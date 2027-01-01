@@ -559,6 +559,18 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 		}
 	}
 
+	var release func()
+	if info.IsStream && info.TracksTextUsage() {
+		if err := c.Request.Context().Err(); err != nil {
+			return nil, err
+		}
+		req, release = helper.UsageRequest(c.Request.Context(), req)
+		defer func() {
+			if release != nil {
+				release()
+			}
+		}()
+	}
 	resp, err := relayClient.Do(req)
 	if err != nil {
 		logger.LogError(c, "do request failed: "+err.Error())
@@ -579,6 +591,10 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 		))
 	}
 
+	if release != nil {
+		resp.Body = helper.UsageBody(resp.Body, release)
+		release = nil
+	}
 	if upID := resp.Header.Get(common2.RequestIdKey); upID != "" {
 		c.Set(common2.UpstreamRequestIdKey, upID)
 	}

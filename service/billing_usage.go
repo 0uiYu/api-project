@@ -2,6 +2,7 @@ package service
 
 import (
 	"github.com/0uiYu/api-project/model"
+	relaycommon "github.com/0uiYu/api-project/relay/common"
 	"github.com/0uiYu/api-project/relaykit/dto"
 )
 
@@ -15,6 +16,36 @@ const (
 	usageBillingPathGemini             = "billing-usage-gemini"
 	usageBillingPathGeminiEstimated    = "billing-usage-gemini-estimated"
 )
+
+// A response can have valid input counts but no final output count.
+func textUsageSource(info *relaycommon.RelayInfo, raw *dto.Usage, local bool) string {
+	if raw == nil {
+		return "MISSING"
+	}
+	if raw.BillingUsage != nil && raw.BillingUsage.Estimated {
+		return "ESTIMATED"
+	}
+	if info.UsageFrameExpected && !info.UsageFrameReceived {
+		if local {
+			return "ESTIMATED"
+		}
+		return "MISSING"
+	}
+	if local && !info.UsageFrameReceived {
+		return "ESTIMATED"
+	}
+	u := effectiveBillingUsage(raw)
+	if u == nil || u.PromptTokens < 0 || u.CompletionTokens < 0 || u.PromptTokensDetails.CachedTokens < 0 {
+		return "MISSING"
+	}
+	if u.PromptTokens == 0 && u.CompletionTokens == 0 && u.PromptTokensDetails.CachedTokens == 0 {
+		return "MISSING"
+	}
+	if info.IsStream && info.StreamStatus != nil && !info.UsageFrameReceived && !info.StreamStatus.IsNormalEnd() && raw.BillingUsage == nil {
+		return "MISSING"
+	}
+	return "ACTUAL"
+}
 
 func effectiveBillingUsage(usage *dto.Usage) *dto.Usage {
 	if billingUsage, ok := usageFromBillingUsage(usage); ok {
