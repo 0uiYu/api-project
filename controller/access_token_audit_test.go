@@ -830,10 +830,14 @@ func (releasedAuditLog) TableName() string { return "logs" }
 // instance. They never drop databases or tables supplied through an environment variable.
 func newAuditTestDatabase(t *testing.T, kind, dsn string) (*gorm.DB, string) {
 	t.Helper()
+	return newAuditTestDatabaseWithSQLiteOptions(t, kind, dsn, "")
+}
+
+func newAuditTestDatabaseWithSQLiteOptions(t *testing.T, kind, dsn, options string) (*gorm.DB, string) {
+	t.Helper()
 	if kind == "sqlite" {
 		path := t.TempDir() + "/audit.db"
-		// Match the gateway SQLite locking policy for concurrent proof consumption.
-		db, err := gorm.Open(sqlite.Open(path+"?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)&_txlock=immediate"), &gorm.Config{})
+		db, err := gorm.Open(sqlite.Open(path+options), &gorm.Config{})
 		require.NoError(t, err)
 		conn, err := db.DB()
 		require.NoError(t, err)
