@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useApiKeySummary } from '@/features/keys/hooks'
 import { getUserLogStats } from '@/features/usage-logs/api'
 import { toIntlLocale } from '@/i18n/languages'
+import { getSelf } from '@/lib/api'
 import { formatNumber, formatQuota, formatTokens } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
@@ -27,7 +28,20 @@ interface DashboardStat {
  */
 export function StatCards() {
   const { t, i18n } = useTranslation()
-  const user = useAuthStore((state) => state.auth.user)
+  const userId = useAuthStore((state) => state.auth.user?.id)
+  const balanceQuery = useQuery({
+    queryKey: ['dashboard', 'stat-cards', 'balance', userId],
+    queryFn: async () => {
+      const response = await getSelf()
+      requireServerSuccess(response)
+      const { quota, used_quota } = response.data
+      return { quota, used_quota }
+    },
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    gcTime: 0,
+  })
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   const keys = useApiKeySummary()
@@ -35,28 +49,28 @@ export function StatCards() {
   // No time window: the statistics endpoint then sums every consume log, which
   // is what "cumulative" means here.
   const tokenQuery = useQuery({
-    queryKey: ['dashboard', 'stat-cards', 'lifetime-tokens'],
+    queryKey: ['dashboard', 'stat-cards', 'lifetime-tokens', userId],
     queryFn: async () => requireServerSuccess(await getUserLogStats({})),
     staleTime: 60 * 1000,
   })
 
-  const remainQuota = Number(user?.quota ?? 0)
-  const usedQuota = Number(user?.used_quota ?? 0)
+  const remainQuota = balanceQuery.data?.quota
+  const usedQuota = balanceQuery.data?.used_quota
   const totalTokens = Number(tokenQuery.data?.data?.token ?? 0)
   const stats: DashboardStat[] = [
     {
       key: 'balance',
       title: t('Account balance'),
-      value: formatQuota(remainQuota),
+      value: remainQuota == null ? '—' : formatQuota(Number(remainQuota)),
       description: '',
-      loading: false,
+      loading: balanceQuery.isPending,
     },
     {
       key: 'spent',
       title: t('Total spent'),
-      value: formatQuota(usedQuota),
+      value: usedQuota == null ? '—' : formatQuota(Number(usedQuota)),
       description: '',
-      loading: false,
+      loading: balanceQuery.isPending,
     },
     {
       key: 'keys',
@@ -130,13 +144,16 @@ export function StatCards() {
         ))}
       </div>
 
-      {tokenQuery.isError ? (
+      {tokenQuery.isError || balanceQuery.isError ? (
         <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[var(--portal-border)] px-3 py-2 text-xs text-[var(--portal-muted)]'>
           <span>{t('Failed to load usage data')}</span>
           <Button
             variant='outline'
             size='xs'
-            onClick={() => void tokenQuery.refetch()}
+            onClick={() => {
+              if (balanceQuery.isError) void balanceQuery.refetch()
+              if (tokenQuery.isError) void tokenQuery.refetch()
+            }}
           >
             {t('Retry')}
           </Button>
