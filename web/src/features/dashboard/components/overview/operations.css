@@ -556,7 +556,7 @@
   &[data-theme] {
     color: var(--ink);
     background: var(--surface);
-    min-height: 100vh;
+    min-height: 0;
   }
   &[data-theme='mist'] {
     color-scheme: light;
@@ -1219,9 +1219,13 @@
   }
 
   & {
-    overflow: auto;
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    overflow: clip;
     height: 100%;
-    min-height: 100%;
+    max-height: 100dvh;
     container-name: operations;
     container-type: inline-size;
   }
@@ -1229,7 +1233,17 @@
   &.wall {
     width: 100vw;
     height: 100dvh;
+  }
+  > .ops-viewport {
+    min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--dim) 42%, transparent) transparent;
+  }
+  > .ops-viewport:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: -2px;
   }
   header {
     position: relative;
@@ -1415,29 +1429,34 @@
     }
   }
   > aside {
-    position: sticky;
-    top: 0;
+    position: relative;
     z-index: 20;
     box-shadow: 0 3px 14px #132d5510;
   }
-  main, #models, #alerts, #channels {
-    scroll-margin-top: 82px;
-  }
   header nav {
-    gap: 4px;
+    gap: 3px;
     margin-left: 8px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--soft);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    scrollbar-width: thin;
   }
   header nav button {
-    border-radius: 9px;
-    padding: 9px 12px;
-    transition: background .16s, color .16s;
+    flex-shrink: 0;
+    border-radius: 10px;
+    padding: 8px 13px;
+    font-weight: 500;
+    transition: background .16s, color .16s, box-shadow .16s;
   }
-  header nav button:is(:hover, :focus-visible, [aria-current]) {
-    background: color-mix(in srgb, var(--blue) 12%, var(--card));
+  header nav button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--blue) 10%, var(--card));
     color: var(--blue);
   }
   header nav button[aria-current] {
-    box-shadow: inset 0 -2px var(--blue);
+    background: var(--active);
+    color: var(--blue);
+    box-shadow: 0 2px 6px #12255218, 0 0 0 1px var(--edge);
     font-weight: 600;
   }
   :is(button, select):focus-visible {
@@ -1526,18 +1545,12 @@
       overflow-x: auto;
       margin: 0;
     }
-    main, #models, #alerts, #channels { scroll-margin-top: 116px; }
   }
   @container operations (max-width: 780px) {
     .title > .flex { flex-wrap: wrap; justify-content: center; padding-bottom: 12px; }
     header nav button { padding: 7px; font-size: 12px; }
     header .live { display: none; }
     .title .refresh-control small { right: 50%; transform: translateX(50%); }
-  }
-  &.wall {
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--dim) 42%, transparent) transparent;
   }
   &.wall .title {
     margin-top: 0;
@@ -1554,11 +1567,12 @@
     border-color: var(--blue);
   }
   &.wall .back-top {
-    position: sticky;
+    position: absolute;
+    right: 24px;
     bottom: 20px;
     z-index: 12;
     display: block;
-    margin: -44px 24px 0 auto;
+    margin: 0;
     border-radius: 22px;
     padding: 10px 16px;
     color: var(--blue);
