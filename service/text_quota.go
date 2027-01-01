@@ -532,14 +532,18 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	}
 
 	attachQuotaSaturation(ctx, relayInfo, other)
-	referenceCostUSD, costAvailable := model.CalculateOfficialCost(logModel, summary.PromptTokens, summary.CompletionTokens, summary.CacheTokens, cacheWriteTokens)
+	inputTokens := summary.PromptTokens
+	if summary.IsClaudeUsageSemantic || isLegacyClaudeDerivedOpenAIUsage(relayInfo, billingUsage) {
+		inputTokens += summary.CacheTokens + cacheWriteTokens
+	}
+	referenceCostUSD, costAvailable := model.CalculateOfficialCost(logModel, max(0, inputTokens-summary.CacheTokens-cacheWriteTokens), summary.CompletionTokens, summary.CacheTokens, cacheWriteTokens)
 	userChargeUSD := float64(summary.Quota) / common.QuotaPerUnit
 
 	model.RecordConsumeLog(ctx, relayInfo.UserId, model.RecordConsumeLogParams{
 		ChannelId:                relayInfo.ChannelId,
 		PromptTokens:             summary.PromptTokens,
 		CompletionTokens:         summary.CompletionTokens,
-		InputTokens:              summary.PromptTokens + summary.CacheTokens + summary.CacheCreationTokens,
+		InputTokens:              inputTokens,
 		OutputTokens:             summary.CompletionTokens,
 		CacheReadTokens:          summary.CacheTokens,
 		CacheWriteTokens:         cacheWriteTokens,

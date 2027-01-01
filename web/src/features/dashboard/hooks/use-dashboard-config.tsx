@@ -27,8 +27,8 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
     },
     {
       key: 'quota',
-      title: t('Total Quota'),
-      description: t('Statistical quota'),
+      title: t('User spending'),
+      description: t('Charged to users'),
       icon: Coins,
       iconTone: 'success',
       getValue: (stat) => stat?.quota ?? 0,

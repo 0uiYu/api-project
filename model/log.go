@@ -431,7 +431,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			ModelName: params.ModelName,
 			Quota:     params.Quota,
 			CreatedAt: createdAt,
-			TokenUsed: params.PromptTokens + params.CompletionTokens,
+			TokenUsed: max(params.InputTokens, params.PromptTokens) + max(params.OutputTokens, params.CompletionTokens),
 			UseGroup:  params.Group,
 			TokenID:   params.TokenId,
 			ChannelID: params.ChannelId,
@@ -652,11 +652,16 @@ type Stat struct {
 	Tpm   int `json:"tpm"`
 }
 
+// Inclusive input already includes cache reads and writes. Older logs only have prompt/completion.
+const logInputSQL = "CASE WHEN input_tokens > 0 THEN input_tokens ELSE COALESCE(prompt_tokens,0) END"
+const logOutputSQL = "CASE WHEN output_tokens > 0 THEN output_tokens ELSE COALESCE(completion_tokens,0) END"
+const logTotalSQL = "COALESCE(SUM("+logInputSQL+" + "+logOutputSQL+"), 0)"
+
 func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string, channel int, group string) (stat Stat, err error) {
 	tx := LOG_DB.Table("logs").Select("COALESCE(sum(quota), 0) quota")
 
 	// 为rpm和tpm创建单独的查询
-	rpmTpmQuery := LOG_DB.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm")
+	rpmTpmQuery := LOG_DB.Table("logs").Select("count(*) rpm, "+logTotalSQL+" tpm")
 
 	if tx, err = applyExplicitLogTextFilter(tx, "username", username); err != nil {
 		return stat, err
@@ -715,7 +720,7 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 }
 
 func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string) (token int) {
-	tx := LOG_DB.Table("logs").Select("COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0)")
+	tx := LOG_DB.Table("logs").Select(logTotalSQL)
 	if username != "" {
 		tx = tx.Where("username = ?", username)
 	}

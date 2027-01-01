@@ -118,7 +118,7 @@ export function CommonLogMobileCard<TData>(props: {
   const showTokens =
     displayable &&
     props.cells.has('prompt_tokens') &&
-    (log.prompt_tokens > 0 ||
+    ((log.input_tokens || log.prompt_tokens) > 0 ||
       log.completion_tokens > 0 ||
       cacheRead > 0 ||
       cacheWrite > 0)
@@ -275,13 +275,13 @@ export function CommonLogMobileCard<TData>(props: {
           <span>
             {t('Input')}{' '}
             <span className='text-foreground tabular-nums'>
-              {log.prompt_tokens.toLocaleString()}
+              {(log.input_tokens || log.prompt_tokens).toLocaleString()}
             </span>
           </span>
           <span>
             {t('Output')}{' '}
             <span className='text-foreground tabular-nums'>
-              {log.completion_tokens.toLocaleString()}
+              {(log.output_tokens || log.completion_tokens).toLocaleString()}
             </span>
           </span>
           {cacheRead > 0 && (

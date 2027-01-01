@@ -20,6 +20,11 @@ export interface QuotaDataItem {
  * This is the authority for request/token/charge numbers shown to operators.
  */
 export interface AdminUsageSummary {
+  total_tokens: number
+  purchase_count: number
+  purchase_usd: number | null
+  gross_profit_usd: number | null
+  gross_margin: number | null
   requests: number
   successful_requests: number
   failed_requests: number
