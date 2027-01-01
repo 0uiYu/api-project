@@ -13,6 +13,10 @@ services:
     volumes:
       - dev_data:/data
     environment:
+      - USAGE_DRAIN_SECONDS
+      - USAGE_DRAIN_BYTES
+      - USAGE_RECONCILE_SECONDS
+      - OPERATIONS_PURCHASE_USD
       - SQL_DSN=api:${DEV_MYSQL_PASSWORD:?Set DEV_MYSQL_PASSWORD in .env or run the migration first}@tcp(mysql:3306)/new-api?charset=utf8mb4&parseTime=true&loc=UTC
       - REDIS_CONN_STRING=redis://redis
       - TZ=Asia/Shanghai

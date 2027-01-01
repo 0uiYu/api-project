@@ -180,6 +180,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		}
 	}
 
+	info.UsageFrameExpected, info.UsageFrameReceived = true, containStreamUsage
 	if !containStreamUsage {
 		usage = service.ResponseText2Usage(c, responseTextBuilder.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 		usage.CompletionTokens += toolCount * 7
@@ -316,6 +317,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 			CompletionTokens: completionTokens,
 			TotalTokens:      info.GetEstimatePromptTokens() + completionTokens,
 		}
+		common.SetContextKey(c, constant.ContextKeyLocalCountTokens, true)
 		simpleResponse.Usage = *fallbackUsage
 		usageModified = true
 	}

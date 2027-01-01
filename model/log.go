@@ -57,41 +57,41 @@ func sanitizeClickHouseLikePattern(input string) (string, error) {
 }
 
 type Log struct {
-	Id                       int     `json:"id" gorm:"index:idx_created_at_id,priority:2;index:idx_user_id_id,priority:2"`
-	UserId                   int     `json:"user_id" gorm:"index;index:idx_user_id_id,priority:1"`
-	CreatedAt                int64   `json:"created_at" gorm:"bigint;index:idx_created_at_id,priority:1;index:idx_created_at_type"`
-	Type                     int     `json:"type" gorm:"index:idx_created_at_type"`
-	Content                  string  `json:"content"`
-	Username                 string  `json:"username" gorm:"index;index:index_username_model_name,priority:2;default:''"`
-	TokenName                string  `json:"token_name" gorm:"index;default:''"`
-	ModelName                string  `json:"model_name" gorm:"index;index:index_username_model_name,priority:1;default:''"`
-	Quota                    int     `json:"quota" gorm:"default:0"`
-	PromptTokens             int     `json:"prompt_tokens" gorm:"default:0"`
-	CompletionTokens         int     `json:"completion_tokens" gorm:"default:0"`
-	InputTokens              int     `json:"input_tokens" gorm:"default:0"`
-	OutputTokens             int     `json:"output_tokens" gorm:"default:0"`
-	CacheReadTokens          int     `json:"cache_read_tokens" gorm:"default:0"`
-	CacheWriteTokens         int     `json:"cache_write_tokens" gorm:"default:0"`
-	ReferenceCostUSD         float64 `json:"reference_cost_usd" gorm:"default:0"`
+	Id                       int      `json:"id" gorm:"index:idx_created_at_id,priority:2;index:idx_user_id_id,priority:2"`
+	UserId                   int      `json:"user_id" gorm:"index;index:idx_user_id_id,priority:1"`
+	CreatedAt                int64    `json:"created_at" gorm:"bigint;index:idx_created_at_id,priority:1;index:idx_created_at_type"`
+	Type                     int      `json:"type" gorm:"index:idx_created_at_type"`
+	Content                  string   `json:"content"`
+	Username                 string   `json:"username" gorm:"index;index:index_username_model_name,priority:2;default:''"`
+	TokenName                string   `json:"token_name" gorm:"index;default:''"`
+	ModelName                string   `json:"model_name" gorm:"index;index:index_username_model_name,priority:1;default:''"`
+	Quota                    int      `json:"quota" gorm:"default:0"`
+	PromptTokens             int      `json:"prompt_tokens" gorm:"default:0"`
+	CompletionTokens         int      `json:"completion_tokens" gorm:"default:0"`
+	InputTokens              int      `json:"input_tokens" gorm:"default:0"`
+	OutputTokens             int      `json:"output_tokens" gorm:"default:0"`
+	CacheReadTokens          int      `json:"cache_read_tokens" gorm:"default:0"`
+	CacheWriteTokens         int      `json:"cache_write_tokens" gorm:"default:0"`
+	ReferenceCostUSD         float64  `json:"reference_cost_usd" gorm:"default:0"`
 	PurchaseUSD              *float64 `json:"-" gorm:"column:purchase_usd"`
-	UserChargeUSD            float64 `json:"user_charge_usd" gorm:"default:0"`
-	ReferenceProfitUSD       float64 `json:"reference_profit_usd" gorm:"default:0"`
-	CostAvailable            bool    `json:"cost_available" gorm:"default:false"`
-	ModelRatioSnapshot       float64 `json:"model_ratio_snapshot" gorm:"default:0"`
-	CompletionRatioSnapshot  float64 `json:"completion_ratio_snapshot" gorm:"default:0"`
-	CacheRatioSnapshot       float64 `json:"cache_ratio_snapshot" gorm:"default:0"`
-	CreateCacheRatioSnapshot float64 `json:"create_cache_ratio_snapshot" gorm:"default:0"`
-	GroupRatioSnapshot       float64 `json:"group_ratio_snapshot" gorm:"default:0"`
-	UseTime                  int     `json:"use_time" gorm:"default:0"`
-	IsStream                 bool    `json:"is_stream"`
-	ChannelId                int     `json:"channel" gorm:"index"`
-	ChannelName              string  `json:"channel_name" gorm:"->"`
-	TokenId                  int     `json:"token_id" gorm:"default:0;index"`
-	Group                    string  `json:"group" gorm:"index"`
-	Ip                       string  `json:"ip" gorm:"index;default:''"`
-	RequestId                string  `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
-	UpstreamRequestId        string  `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
-	Other                    string  `json:"other"`
+	UserChargeUSD            float64  `json:"user_charge_usd" gorm:"default:0"`
+	ReferenceProfitUSD       float64  `json:"reference_profit_usd" gorm:"default:0"`
+	CostAvailable            bool     `json:"cost_available" gorm:"default:false"`
+	ModelRatioSnapshot       float64  `json:"model_ratio_snapshot" gorm:"default:0"`
+	CompletionRatioSnapshot  float64  `json:"completion_ratio_snapshot" gorm:"default:0"`
+	CacheRatioSnapshot       float64  `json:"cache_ratio_snapshot" gorm:"default:0"`
+	CreateCacheRatioSnapshot float64  `json:"create_cache_ratio_snapshot" gorm:"default:0"`
+	GroupRatioSnapshot       float64  `json:"group_ratio_snapshot" gorm:"default:0"`
+	UseTime                  int      `json:"use_time" gorm:"default:0"`
+	IsStream                 bool     `json:"is_stream"`
+	ChannelId                int      `json:"channel" gorm:"index"`
+	ChannelName              string   `json:"channel_name" gorm:"->"`
+	TokenId                  int      `json:"token_id" gorm:"default:0;index"`
+	Group                    string   `json:"group" gorm:"index"`
+	Ip                       string   `json:"ip" gorm:"index;default:''"`
+	RequestId                string   `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
+	UpstreamRequestId        string   `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
+	Other                    string   `json:"other"`
 }
 
 // don't use iota, avoid change log type value
@@ -363,11 +363,7 @@ type RecordConsumeLogParams struct {
 	Other                    *LogOther `json:"other"`
 }
 
-func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
-	if !common.LogConsumeEnabled {
-		return
-	}
-	logger.LogInfo(c, fmt.Sprintf("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
+func BuildConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) *Log {
 	username := c.GetString("username")
 	requestId := c.GetString(common.RequestIdKey)
 	upstreamRequestId := c.GetString(common.UpstreamRequestIdKey)
@@ -380,7 +376,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			needRecordIp = true
 		}
 	}
-	log := &Log{
+	return &Log{
 		UserId:                   userId,
 		Username:                 username,
 		CreatedAt:                createdAt,
@@ -420,6 +416,29 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		UpstreamRequestId: upstreamRequestId,
 		Other:             otherStr,
 	}
+}
+
+func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
+	item, _ := c.Get("upstream_accounting")
+	attempt, _ := item.(*UpstreamRequestAttempt)
+	if !common.LogConsumeEnabled && attempt == nil {
+		return
+	}
+	logger.LogInfo(c, fmt.Sprintf("record consume log: userId=%d, params=%s", userId, common.GetJsonString(params)))
+	log := BuildConsumeLog(c, userId, params)
+	if attempt != nil && attempt.ChannelID == log.ChannelId && attempt.RequestID == log.RequestId {
+		s := TextSettlement{RequestID: attempt.RequestID, Attempt: attempt.Attempt, ChannelID: attempt.ChannelID, Actual: log.Quota}
+		if err := DB.Transaction(func(tx *gorm.DB) error { return s.applyAttempt(tx, log) }); err != nil {
+			logger.LogError(c, "upstream cost pending: "+err.Error())
+			log.PurchaseUSD = nil
+		} else {
+			log.PurchaseUSD = s.Purchase
+		}
+	}
+	if !common.LogConsumeEnabled {
+		return
+	}
+	username, createdAt := log.Username, log.CreatedAt
 	err := createLog(log)
 	if err != nil {
 		logger.LogError(c, "failed to record log: "+err.Error())
@@ -431,7 +450,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			ModelName: params.ModelName,
 			Quota:     params.Quota,
 			CreatedAt: createdAt,
-			TokenUsed: params.PromptTokens + params.CompletionTokens,
+			TokenUsed: max(params.InputTokens, params.PromptTokens) + max(params.OutputTokens, params.CompletionTokens),
 			UseGroup:  params.Group,
 			TokenID:   params.TokenId,
 			ChannelID: params.ChannelId,
@@ -652,11 +671,16 @@ type Stat struct {
 	Tpm   int `json:"tpm"`
 }
 
+// Inclusive input already includes cache reads and writes. Older logs only have prompt/completion.
+const logInputSQL = "CASE WHEN input_tokens > 0 THEN input_tokens ELSE COALESCE(prompt_tokens,0) END"
+const logOutputSQL = "CASE WHEN output_tokens > 0 THEN output_tokens ELSE COALESCE(completion_tokens,0) END"
+const logTotalSQL = "COALESCE(SUM(" + logInputSQL + " + " + logOutputSQL + "), 0)"
+
 func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string, channel int, group string) (stat Stat, err error) {
 	tx := LOG_DB.Table("logs").Select("COALESCE(sum(quota), 0) quota")
 
 	// 为rpm和tpm创建单独的查询
-	rpmTpmQuery := LOG_DB.Table("logs").Select("count(*) rpm, COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0) tpm")
+	rpmTpmQuery := LOG_DB.Table("logs").Select("count(*) rpm, " + logTotalSQL + " tpm")
 
 	if tx, err = applyExplicitLogTextFilter(tx, "username", username); err != nil {
 		return stat, err
@@ -715,7 +739,7 @@ func SumUsedQuota(logType int, startTimestamp int64, endTimestamp int64, modelNa
 }
 
 func SumUsedToken(logType int, startTimestamp int64, endTimestamp int64, modelName string, username string, tokenName string) (token int) {
-	tx := LOG_DB.Table("logs").Select("COALESCE(sum(prompt_tokens), 0) + COALESCE(sum(completion_tokens), 0)")
+	tx := LOG_DB.Table("logs").Select(logTotalSQL)
 	if username != "" {
 		tx = tx.Where("username = ?", username)
 	}

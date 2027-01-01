@@ -257,6 +257,10 @@ func GetAllChannels(c *gin.Context) {
 		}
 	}
 
+	if err := model.PopulateChannelOperations(channelData); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	for _, datum := range channelData {
 		clearChannelInfo(datum)
 	}
@@ -463,6 +467,10 @@ func SearchChannels(c *gin.Context) {
 	endIdx := min(startIdx+pageSize, total)
 
 	pagedData := channelData[startIdx:endIdx]
+	if err := model.PopulateChannelOperations(pagedData); err != nil {
+		common.ApiError(c, err)
+		return
+	}
 
 	for _, datum := range pagedData {
 		clearChannelInfo(datum)
@@ -708,6 +716,7 @@ func RefreshCodexChannelCredential(c *gin.Context) {
 }
 
 type AddChannelRequest struct {
+	CostRules                 []model.CostRule      `json:"cost_rules"`
 	Mode                      string                `json:"mode"`
 	MultiKeyMode              constant.MultiKeyMode `json:"multi_key_mode"`
 	BatchAddSetKeyPrefix2Name bool                  `json:"batch_add_set_key_prefix_2_name"`
@@ -848,7 +857,7 @@ func AddChannel(c *gin.Context) {
 		}
 		channels = append(channels, *localChannel)
 	}
-	err = model.BatchInsertChannels(channels)
+	err = model.BatchInsertChannelsWithCosts(channels, addChannelRequest.CostRules)
 	if err != nil {
 		common.ApiError(c, err)
 		return

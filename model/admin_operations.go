@@ -135,7 +135,7 @@ func GetAdminOperationsTrend(startTime, endTime, interval int64) ([]AdminOperati
 		CostAvailable    bool
 	}
 	var consumes []logRow
-	if err := LOG_DB.Model(&Log{}).Select("created_at, quota, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reference_cost_usd, reference_profit_usd, cost_available").Where("type = ? AND created_at >= ? AND created_at <= ?", LogTypeConsume, startTime, endTime).Find(&consumes).Error; err != nil {
+	if err := LOG_DB.Model(&Log{}).Select("created_at, quota, "+logInputSQL+" AS input_tokens, "+logOutputSQL+" AS output_tokens, cache_read_tokens, cache_write_tokens, reference_cost_usd, reference_profit_usd, cost_available").Where("type = ? AND created_at >= ? AND created_at <= ?", LogTypeConsume, startTime, endTime).Find(&consumes).Error; err != nil {
 		return nil, err
 	}
 	for _, row := range consumes {
@@ -186,7 +186,7 @@ func GetAdminOperationsOverview(startTime, endTime int64) (*AdminOperationsOverv
 	}
 	result.Tasks = tasks
 	consume := LOG_DB.Model(&Log{}).Where("type = ? AND created_at >= ? AND created_at <= ?", LogTypeConsume, startTime, endTime)
-	if err := consume.Select("model_name, COUNT(*) AS requests, COALESCE(SUM(quota), 0) AS quota, COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens").Group("model_name").Order("quota DESC").Limit(10).Scan(&result.Models).Error; err != nil {
+	if err := consume.Select("model_name, COUNT(*) AS requests, COALESCE(SUM(quota), 0) AS quota, " + logTotalSQL + " AS tokens").Group("model_name").Order("quota DESC").Limit(10).Scan(&result.Models).Error; err != nil {
 		return nil, err
 	}
 	errorsQuery := LOG_DB.Model(&Log{}).Where("type = ? AND created_at >= ? AND created_at <= ?", LogTypeError, startTime, endTime)

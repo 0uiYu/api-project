@@ -1,12 +1,17 @@
+import { Percent, Receipt, TrendingUp } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getAdminUsageSummary, getUserQuotaDates } from '@/features/dashboard/api'
+import {
+  getAdminUsageSummary,
+  getUserQuotaDates,
+} from '@/features/dashboard/api'
 import { useModelStatCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import { buildQueryParams, getDefaultDays } from '@/features/dashboard/lib'
 import type {
+  AdminUsageSummary,
   QuotaDataItem,
   DashboardFilters,
 } from '@/features/dashboard/types'
@@ -37,15 +42,11 @@ function formatStatNumber(value: number, locale: Intl.LocalesArgument) {
 }
 
 export function LogStatCards(props: LogStatCardsProps) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const statCardsConfig = useModelStatCardsConfig()
   const user = useAuthStore((state) => state.auth.user)
   const isAdmin = !!(user?.role && user.role >= 10)
-  const [stats, setStats] = useState<{
-    totalQuota: number
-    totalCount: number
-    totalTokens: number
-  } | null>(null)
+  const [stats, setStats] = useState<AdminUsageSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
@@ -67,7 +68,7 @@ export function LogStatCards(props: LogStatCardsProps) {
       filters?.end_timestamp
     )
     const timeDiff = (timeRange.end_timestamp - timeRange.start_timestamp) / 60
-    setTimeRangeMinutes(timeDiff)
+    setTimeRangeMinutes(Math.max(1, timeDiff))
 
     // The cards must agree with the operations overview, which counts settled
     // log rows, so they read the same admin summary. quota_data stays the
@@ -79,16 +80,8 @@ export function LogStatCards(props: LogStatCardsProps) {
     })
       .then((res) => {
         if (abortController.signal.aborted) return
-        const summary = res?.data
-        setStats({
-          totalQuota: summary?.charged_quota ?? 0,
-          totalCount: summary?.successful_requests ?? 0,
-          totalTokens:
-            (summary?.input_tokens ?? 0) +
-            (summary?.output_tokens ?? 0) +
-            (summary?.cache_read_tokens ?? 0) +
-            (summary?.cache_write_tokens ?? 0),
-        })
+        if (!res?.success || !res.data) throw new Error('Missing usage summary')
+        setStats(res.data)
       })
       .catch(() => {
         if (abortController.signal.aborted) return
@@ -117,9 +110,11 @@ export function LogStatCards(props: LogStatCardsProps) {
   }, [filters, isAdmin, onDataUpdate])
 
   const adaptedStats = {
-    rpm: stats?.totalCount ?? 0,
-    quota: stats?.totalQuota ?? 0,
-    tpm: stats?.totalTokens ?? 0,
+    rpm: stats?.successful_requests ?? 0,
+    quota: stats?.charged_quota ?? 0,
+    tpm:
+      stats?.total_tokens ??
+      (stats?.input_tokens ?? 0) + (stats?.output_tokens ?? 0),
   }
 
   const items = statCardsConfig.map((config) => {
@@ -143,9 +138,59 @@ export function LogStatCards(props: LogStatCardsProps) {
     }
   })
 
+  if (isAdmin) {
+    const usd = new Intl.NumberFormat(
+      toIntlLocale(i18n.resolvedLanguage || i18n.language),
+      {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 4,
+        maximumFractionDigits: 6,
+      }
+    )
+    const coverage =
+      t('Cost coverage') +
+      ' ' +
+      (stats?.purchase_count ?? 0) +
+      '/' +
+      (stats?.successful_requests ?? 0)
+    const financials = [
+      { title: t('Upstream cost'), amount: stats?.purchase_usd, icon: Receipt },
+      {
+        title: t('Gross profit'),
+        amount: stats?.gross_profit_usd,
+        icon: TrendingUp,
+      },
+      {
+        title: t('Gross margin'),
+        amount: stats?.gross_margin,
+        icon: Percent,
+        percent: true,
+      },
+    ]
+    items.splice(
+      2,
+      0,
+      ...financials.map(({ title, amount, icon, percent }) => {
+        let value = '—'
+        if (amount != null) {
+          value = percent ? `${(amount * 100).toFixed(2)}%` : usd.format(amount)
+        }
+        return {
+          title,
+          value,
+          fullValue: value,
+          desc: coverage,
+          icon,
+          iconTone: 'info' as const,
+        }
+      })
+    )
+  }
+
   return (
     <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-5'>
+      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-4'>
         {items.map((it, idx) => {
           const Icon = it.icon
           let valueContent

@@ -2,6 +2,7 @@ package helper
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/0uiYu/api-project/common"
@@ -123,7 +124,12 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		audioRatio = ratio_setting.GetAudioRatio(billingModelName)
 		audioCompletionRatio = ratio_setting.GetAudioCompletionRatio(billingModelName)
 		ratio := modelRatio * groupRatioInfo.GroupRatio
-		quota, err := common.QuotaFromFloatStrict(preConsumedTokens * ratio)
+		estimate := preConsumedTokens * ratio
+		if info.TextOutputLimit > 0 {
+			output := float64(info.TextOutputLimit * info.TextCandidates)
+			estimate = math.Ceil((float64(promptTokens)*max(1.1, preConsumeMultiplier) + output*completionRatio) * ratio)
+		}
+		quota, err := common.QuotaFromFloatStrict(estimate)
 		if err != nil {
 			return hosttypes.PriceData{}, err
 		}
@@ -365,9 +371,14 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		}
 	}
 
+	output := info.TextOutputLimit * info.TextCandidates
+	input := float64(promptTokens)
+	if output > 0 {
+		input = math.Ceil(input * max(1.1, preConsumeMultiplier))
+	}
 	rawCost, trace, err := billingexpr.RunExprByHashWithRequest(exprStr, exprHash, billingexpr.TokenParams{
-		P:   float64(promptTokens),
-		C:   0,
+		P:   input,
+		C:   float64(output),
 		Len: float64(promptTokens),
 	}, requestInput)
 	if err != nil {
@@ -378,10 +389,14 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	quotaBeforeGroup := rawCost / 1_000_000 * common.QuotaPerUnit
 	// Scale the reservation, preserving the expression's context-length tier
 	// and leaving actual settlement and fixed request prices unchanged.
-	if trace.BillingUnit != billingexpr.BillingUnitRequest {
+	if output == 0 && trace.BillingUnit != billingexpr.BillingUnitRequest {
 		quotaBeforeGroup *= preConsumeMultiplier
 	}
-	preConsumedQuota, err := billingexpr.QuotaRoundStrict(quotaBeforeGroup * groupRatioInfo.GroupRatio)
+	estimate := quotaBeforeGroup * groupRatioInfo.GroupRatio
+	if output > 0 && trace.BillingUnit != billingexpr.BillingUnitRequest {
+		estimate = math.Ceil(estimate)
+	}
+	preConsumedQuota, err := billingexpr.QuotaRoundStrict(estimate)
 	if err != nil {
 		return hosttypes.PriceData{}, err
 	}
@@ -402,7 +417,7 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		ExprHash:                  exprHash,
 		GroupRatio:                groupRatioInfo.GroupRatio,
 		EstimatedPromptTokens:     promptTokens,
-		EstimatedCompletionTokens: 0,
+		EstimatedCompletionTokens: output,
 		PreConsumeMultiplier:      preConsumeMultiplier,
 		EstimatedQuotaBeforeGroup: quotaBeforeGroup,
 		EstimatedQuotaAfterGroup:  preConsumedQuota,

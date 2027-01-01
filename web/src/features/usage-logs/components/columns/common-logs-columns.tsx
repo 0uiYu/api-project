@@ -723,8 +723,8 @@ export function useCommonLogsColumns(
 
           const other = parseLogOther(log.other)
 
-          const promptTokens = log.prompt_tokens || 0
-          const completionTokens = log.completion_tokens || 0
+          const promptTokens = log.input_tokens || log.prompt_tokens || 0
+          const completionTokens = log.output_tokens || log.completion_tokens || 0
           if (promptTokens === 0 && completionTokens === 0) {
             return <span className='text-muted-foreground text-xs'>-</span>
           }
@@ -747,7 +747,7 @@ export function useCommonLogsColumns(
               {/* Shape of the request: one bar instead of three numbers to
                   compare by hand. */}
               <TokenSplitBar
-                input={promptTokens}
+                input={Math.max(0, promptTokens - cacheReadTokens - cacheWriteTokens)}
                 output={completionTokens}
                 cache={cacheReadTokens + cacheWriteTokens}
                 className='mt-1 max-w-[120px]'

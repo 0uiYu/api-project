@@ -10,6 +10,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
+import { formatQuota } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { StatCards } from '../stat-cards'
@@ -52,6 +53,11 @@ afterEach(() => {
 
 function mockUsageEndpoints() {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/api/user/self') {
+      return {
+        data: { success: true, data: { quota: 50000000, used_quota: 500000 } },
+      }
+    }
     if (url === '/api/data/self') {
       return {
         data: {
@@ -124,6 +130,14 @@ async function renderStatCards() {
 }
 
 describe('dashboard stat cards', () => {
+  it('uses the latest balance and spend instead of the login snapshot', async () => {
+    mockUsageEndpoints()
+    await renderStatCards()
+
+    expect(await screen.findByText(formatQuota(50000000))).toBeVisible()
+    expect(await screen.findByText(formatQuota(500000))).toBeVisible()
+  })
+
   it('renders the four account cards in the documented order', async () => {
     mockUsageEndpoints()
     await renderStatCards()

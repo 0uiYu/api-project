@@ -145,6 +145,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 	}()
 
+	relayInfo.DurableTextBilling = relayInfo.TracksTextUsage() && !relayInfo.IsPlayground && relayInfo.TokenId > 0
 	if newAPIError = relay.PrepareRequestBilling(c, relayInfo); newAPIError != nil {
 		return
 	}
@@ -162,11 +163,21 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	relayInfo.RetryIndex = 0
 	relayInfo.LastError = nil
 
-	for ; retryParam.GetRetry() <= common.RetryTimes; retryParam.IncreaseRetry() {
+	// Group selection may reset its own retry counter. Keep the request budget
+	// and the upstream attempt sequence independent of those resets.
+	for attempt := 0; attempt <= common.RetryTimes; attempt++ {
+		if attempt > 0 {
+			retryParam.IncreaseRetry()
+		}
 		relayInfo.StreamStatus = nil
 		relayInfo.PerformanceBusinessRejection = false
 		relayInfo.PerformanceOutputTokens = 0
-		relayInfo.RetryIndex = retryParam.GetRetry()
+		relayInfo.RetryIndex = attempt
+		relayInfo.UsageFrameExpected, relayInfo.UsageFrameReceived = false, false
+		if relayInfo.RetryIndex > 0 {
+			common.SetContextKey(c, constant.ContextKeyLocalCountTokens, false)
+			c.Set(common.UpstreamRequestIdKey, "")
+		}
 		channel, channelErr := getChannel(c, relayInfo, retryParam)
 		if channelErr != nil {
 			logger.LogError(c, channelErr.Error())
@@ -179,6 +190,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			break
 		}
 
+		if relayInfo.DurableTextBilling && relayInfo.Billing != nil {
+			if err := model.MarkTextAttempt(relayInfo.RequestId, channel.Id, relayInfo.RetryIndex+1); err != nil {
+				newAPIError = types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+				break
+			}
+		}
 		bodyStorage, bodyErr := common.GetBodyStorage(c)
 		if bodyErr != nil {
 			// Ensure consistent 413 for oversized bodies even when error occurs later (e.g., retry path)
@@ -191,16 +208,33 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 		c.Request.Body = io.NopCloser(bodyStorage)
 
-		switch relayFormat {
-		case types.RelayFormatOpenAIRealtime:
-			newAPIError = relay.WssHelper(c, relayInfo)
-		case types.RelayFormatClaude:
-			newAPIError = relay.ClaudeHelper(c, relayInfo)
-		case types.RelayFormatGemini:
-			newAPIError = geminiRelayHandler(c, relayInfo)
-		default:
-			newAPIError = relayHandler(c, relayInfo)
+		release, slotErr := model.AcquireChannel(channel.Id, relayInfo.RequestId)
+		if slotErr != nil {
+			newAPIError = types.NewErrorWithStatusCode(model.ErrCapacity, types.ErrorCodeGetChannelFailed, http.StatusServiceUnavailable)
+			if decision := service.DecideRelayRetry(c, newAPIError, common.RetryTimes-attempt); decision.Action == "retry" && !c.Writer.Written() && c.Request.Context().Err() == nil {
+				continue
+			}
+			break
 		}
+		c.Set("record_upstream_attempt", true)
+		func() {
+			defer release()
+			switch relayFormat {
+			case types.RelayFormatOpenAIRealtime:
+				newAPIError = relay.WssHelper(c, relayInfo)
+			case types.RelayFormatClaude:
+				newAPIError = relay.ClaudeHelper(c, relayInfo)
+			case types.RelayFormatGemini:
+				newAPIError = geminiRelayHandler(c, relayInfo)
+			default:
+				newAPIError = relayHandler(c, relayInfo)
+			}
+		}()
+		status := 200
+		if newAPIError != nil {
+			status = newAPIError.StatusCode
+		}
+		model.ChannelHealth(channel.Id, status)
 
 		if newAPIError == nil {
 			service.MarkRequestPolicySuccess(c, relayInfo.StreamStatus)
@@ -211,11 +245,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		newAPIError = service.NormalizeViolationFeeError(newAPIError)
 		relayInfo.LastError = newAPIError
 
-		decision := service.DecideRelayRetry(c, newAPIError, common.RetryTimes-retryParam.GetRetry())
+		decision := service.DecideRelayRetry(c, newAPIError, common.RetryTimes-attempt)
 		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)
 		processChannelError(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, relayInfo)
 
-		if decision.Action != "retry" {
+		if c.Writer.Written() || c.Request.Context().Err() != nil || decision.Action != "retry" {
 			break
 		}
 	}
@@ -267,7 +301,7 @@ var upgrader = websocket.Upgrader{
 }
 
 func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service.RetryParam) (*model.Channel, *types.NewAPIError) {
-	if info.ChannelMeta == nil {
+	if info.ChannelMeta == nil && len(c.GetStringSlice("use_channel")) == 0 {
 		autoBan := c.GetBool("auto_ban")
 		autoBanInt := 1
 		if !autoBan {

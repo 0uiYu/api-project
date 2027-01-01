@@ -18,9 +18,10 @@ import {
   transformFormDataToUpdatePayload,
   type ChannelFormValues,
 } from '../lib'
-import type { Channel } from '../types'
+import type { AddChannelRequest, Channel, ChannelCostRule } from '../types'
 
 type UseChannelMutateFormParams = {
+  costRules: ChannelCostRule[]
   currentRow?: Channel | null
   isEditing: boolean
   isMultiKeyChannel: boolean
@@ -86,7 +87,13 @@ export function useChannelMutateForm(props: UseChannelMutateFormParams) {
         return SUCCESS_MESSAGES.UPDATED
       }
 
-      const payload = transformFormDataToCreatePayload(data)
+      const payload: AddChannelRequest = transformFormDataToCreatePayload(data)
+      if (props.costRules.length) {
+        payload.cost_rules = props.costRules.map((rule) => ({
+          ...rule,
+          rowKey: undefined,
+        }))
+      }
       const response = await createChannel(payload)
       if (!response.success) {
         throw createServerError(response, t(ERROR_MESSAGES.CREATE_FAILED))

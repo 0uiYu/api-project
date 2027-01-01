@@ -1,31 +1,38 @@
 package model
 
-import "github.com/0uiYu/api-project/common"
+import (
+	"github.com/0uiYu/api-project/common"
+)
 
 type AdminUsageSummary struct {
-	TotalUserQuota        int64   `json:"total_user_quota"`
-	TotalUsedQuota        int64   `json:"total_used_quota"`
-	TotalUsers            int64   `json:"total_users"`
-	UsersWithBalance      int64   `json:"users_with_balance"`
-	TopUpAmount           float64 `json:"top_up_amount"`
-	TodayTopUpAmount      float64 `json:"today_top_up_amount"`
-	TodayNewUsers         int64   `json:"today_new_users"`
-	Requests              int64   `json:"requests"`
-	SuccessfulRequests    int64   `json:"successful_requests"`
-	FailedRequests        int64   `json:"failed_requests"`
-	InputTokens           int64   `json:"input_tokens"`
-	OutputTokens          int64   `json:"output_tokens"`
-	CacheReadTokens       int64   `json:"cache_read_tokens"`
-	CacheWriteTokens      int64   `json:"cache_write_tokens"`
-	ChargedQuota          int64   `json:"charged_quota"`
-	ReferenceCostUSD      float64 `json:"reference_cost_usd"`
-	ReferenceProfitUSD    float64 `json:"reference_profit_usd"`
-	CostAvailableRequests int64   `json:"cost_available_requests"`
-	Users                 int64   `json:"users"`
-	Channels              int64   `json:"channels"`
-	RequestsPerMinute     float64 `json:"requests_per_minute"`
-	TokensPerMinute       float64 `json:"tokens_per_minute"`
-	AverageLatencySeconds float64 `json:"average_latency_seconds"`
+	TotalTokens           int64    `json:"total_tokens"`
+	PurchaseCount         int64    `json:"purchase_count"`
+	PurchaseUSD           *float64 `json:"purchase_usd"`
+	GrossProfitUSD        *float64 `json:"gross_profit_usd"`
+	GrossMargin           *float64 `json:"gross_margin"`
+	TotalUserQuota        int64    `json:"total_user_quota"`
+	TotalUsedQuota        int64    `json:"total_used_quota"`
+	TotalUsers            int64    `json:"total_users"`
+	UsersWithBalance      int64    `json:"users_with_balance"`
+	TopUpAmount           float64  `json:"top_up_amount"`
+	TodayTopUpAmount      float64  `json:"today_top_up_amount"`
+	TodayNewUsers         int64    `json:"today_new_users"`
+	Requests              int64    `json:"requests"`
+	SuccessfulRequests    int64    `json:"successful_requests"`
+	FailedRequests        int64    `json:"failed_requests"`
+	InputTokens           int64    `json:"input_tokens"`
+	OutputTokens          int64    `json:"output_tokens"`
+	CacheReadTokens       int64    `json:"cache_read_tokens"`
+	CacheWriteTokens      int64    `json:"cache_write_tokens"`
+	ChargedQuota          int64    `json:"charged_quota"`
+	ReferenceCostUSD      float64  `json:"reference_cost_usd"`
+	ReferenceProfitUSD    float64  `json:"reference_profit_usd"`
+	CostAvailableRequests int64    `json:"cost_available_requests"`
+	Users                 int64    `json:"users"`
+	Channels              int64    `json:"channels"`
+	RequestsPerMinute     float64  `json:"requests_per_minute"`
+	TokensPerMinute       float64  `json:"tokens_per_minute"`
+	AverageLatencySeconds float64  `json:"average_latency_seconds"`
 }
 
 func GetAdminUsageSummary(startTime, endTime int64) (*AdminUsageSummary, error) {
@@ -56,52 +63,58 @@ func GetAdminUsageSummary(startTime, endTime int64) (*AdminUsageSummary, error) 
 		Where("type = ? AND created_at >= ? AND created_at <= ?", LogTypeConsume, startTime, endTime)
 	errorQuery := LOG_DB.Model(&Log{}).
 		Where("type = ? AND created_at >= ? AND created_at <= ?", LogTypeError, startTime, endTime)
-	if err := consumeQuery.Count(&result.SuccessfulRequests).Error; err != nil {
+	var totals struct {
+		Requests, InputTokens, OutputTokens, CacheReadTokens, CacheWriteTokens, ChargedQuota int64
+		Users, Channels, Covered, ReferenceCount                                             int64
+		Purchase, ReferenceCost, ReferenceProfit, Latency                                    float64
+	}
+	// Read charge, cost and usage from the same snapshot even during active traffic.
+	if err := consumeQuery.Select(`
+ COUNT(*) AS requests,
+ COALESCE(SUM(` + logInputSQL + `),0) AS input_tokens,
+ COALESCE(SUM(` + logOutputSQL + `),0) AS output_tokens,
+ COALESCE(SUM(cache_read_tokens),0) AS cache_read_tokens,
+ COALESCE(SUM(cache_write_tokens),0) AS cache_write_tokens,
+ COALESCE(SUM(quota),0) AS charged_quota,
+ COUNT(DISTINCT user_id) AS users,
+ COUNT(DISTINCT CASE WHEN channel_id > 0 THEN channel_id END) AS channels,
+ COUNT(purchase_usd) AS covered, COALESCE(SUM(purchase_usd),0) AS purchase,
+ COUNT(CASE WHEN cost_available THEN 1 END) AS reference_count,
+ COALESCE(SUM(CASE WHEN cost_available THEN reference_cost_usd ELSE 0 END),0) AS reference_cost,
+ COALESCE(SUM(CASE WHEN cost_available THEN reference_profit_usd ELSE 0 END),0) AS reference_profit,
+ COALESCE(AVG(use_time),0) AS latency`).Scan(&totals).Error; err != nil {
 		return nil, err
 	}
 	if err := errorQuery.Count(&result.FailedRequests).Error; err != nil {
 		return nil, err
 	}
-	result.Requests = result.SuccessfulRequests + result.FailedRequests
-	if err := consumeQuery.Select("COALESCE(SUM(input_tokens), 0)").Scan(&result.InputTokens).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Select("COALESCE(SUM(output_tokens), 0)").Scan(&result.OutputTokens).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Select("COALESCE(SUM(cache_read_tokens), 0)").Scan(&result.CacheReadTokens).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Select("COALESCE(SUM(cache_write_tokens), 0)").Scan(&result.CacheWriteTokens).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Select("COALESCE(SUM(quota), 0)").Scan(&result.ChargedQuota).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Select("COALESCE(SUM(reference_cost_usd), 0)").Where("cost_available = ?", true).Scan(&result.ReferenceCostUSD).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Select("COALESCE(SUM(reference_profit_usd), 0)").Where("cost_available = ?", true).Scan(&result.ReferenceProfitUSD).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Where("cost_available = ?", true).Count(&result.CostAvailableRequests).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Distinct("user_id").Count(&result.Users).Error; err != nil {
-		return nil, err
-	}
-	if err := consumeQuery.Where("channel_id > ?", 0).Distinct("channel_id").Count(&result.Channels).Error; err != nil {
-		return nil, err
-	}
-	windowMinutes := float64(endTime-startTime) / 60
-	if windowMinutes < 1 {
-		windowMinutes = 1
-	}
-	totalTokens := result.InputTokens + result.OutputTokens + result.CacheReadTokens + result.CacheWriteTokens
+	result.SuccessfulRequests = totals.Requests
+	result.Requests = totals.Requests + result.FailedRequests
+	result.InputTokens, result.OutputTokens = totals.InputTokens, totals.OutputTokens
+	result.CacheReadTokens, result.CacheWriteTokens = totals.CacheReadTokens, totals.CacheWriteTokens
+	result.Users, result.Channels = totals.Users, totals.Channels
+	result.ChargedQuota, result.AverageLatencySeconds = totals.ChargedQuota, totals.Latency
+	result.CostAvailableRequests = totals.ReferenceCount
+	result.ReferenceCostUSD, result.ReferenceProfitUSD = totals.ReferenceCost, totals.ReferenceProfit
+	result.setPurchase(totals.Covered, totals.Purchase)
+	windowMinutes := max(1.0, float64(endTime-startTime)/60)
+	result.TotalTokens = result.InputTokens + result.OutputTokens
 	result.RequestsPerMinute = float64(result.Requests) / windowMinutes
-	result.TokensPerMinute = float64(totalTokens) / windowMinutes
-	if err := consumeQuery.Select("COALESCE(AVG(use_time), 0)").Scan(&result.AverageLatencySeconds).Error; err != nil {
-		return nil, err
-	}
+	result.TokensPerMinute = float64(result.TotalTokens) / windowMinutes
 	return result, nil
+}
+
+func (s *AdminUsageSummary) setPurchase(covered int64, amount float64) {
+	s.PurchaseCount = covered
+	if covered == 0 || covered != s.SuccessfulRequests || common.QuotaPerUnit <= 0 {
+		return
+	}
+	s.PurchaseUSD = &amount
+	revenue := float64(s.ChargedQuota) / common.QuotaPerUnit
+	profit := revenue - amount
+	s.GrossProfitUSD = &profit
+	if revenue > 0 {
+		margin := profit / revenue
+		s.GrossMargin = &margin
+	}
 }

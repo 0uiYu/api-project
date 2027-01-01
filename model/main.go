@@ -368,6 +368,8 @@ func migrateDB() error {
 		&SubscriptionOrder{},
 		&UserSubscription{},
 		&SubscriptionPreConsumeRecord{},
+		&TextSettlement{},
+		&UpstreamRequestAttempt{}, &ChannelBusiness{}, &BalanceChange{},
 		&CustomOAuthProvider{},
 		&UserOAuthBinding{},
 		&PerfMetric{},

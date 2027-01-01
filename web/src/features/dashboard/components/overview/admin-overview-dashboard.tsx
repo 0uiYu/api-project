@@ -152,10 +152,11 @@ function DashboardClock({ onDay }: { onDay: (day: string) => void }) {
   return <time>{new Date(stamp + 28800000).toISOString().slice(11, 19)}</time>
 }
 export function AdminOverviewDashboard() {
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const zh = i18n.language.startsWith('zh')
   const l = (cn: string, en: string) => (zh ? cn : en)
   const root = useRef<HTMLDivElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [theme, setTheme] = useState(() =>
     localStorage.getItem('operations-theme') === 'indigo' ? 'indigo' : 'mist'
@@ -168,6 +169,18 @@ export function AdminOverviewDashboard() {
   const [sort, setSort] = useState(0)
   const [ascending, setAscending] = useState(false)
   const [activeSection, setActiveSection] = useState('cards')
+  const [tour, setTour] = useState(false)
+  const [showTop, setShowTop] = useState(false)
+  const goToTop = () => {
+    setTour(false)
+    setActiveSection('cards')
+    viewport.current?.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+    })
+  }
   const [refreshing, setRefreshing] = useState(false)
   const [refreshStatus, setRefreshStatus] = useState('')
   const [attention, setAttention] = useState(false)
@@ -261,10 +274,70 @@ export function AdminOverviewDashboard() {
     dialog.current?.showModal()
   }
   useEffect(() => {
-    const sync = () => setWall(document.fullscreenElement === root.current)
+    const sync = () => {
+      const fullscreen = document.fullscreenElement === root.current
+      setWall(fullscreen)
+      setTour(false)
+      if (fullscreen) {
+        viewport.current?.scrollTo({ top: 0 })
+        setActiveSection('cards')
+      }
+    }
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
+  useEffect(() => {
+    const board = viewport.current
+    if (!board) return
+    const update = () => {
+      setShowTop(board.scrollTop > 160)
+      if (board.scrollTop <= 1) setActiveSection('cards')
+    }
+    update()
+    board.addEventListener('scroll', update, { passive: true })
+    return () => board.removeEventListener('scroll', update)
+  }, [wall])
+
+  useEffect(() => {
+    const board = viewport.current
+    const shell = root.current
+    if (!wall || !tour || !board || !shell) return
+    let holdUntil = 0
+    const pause = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.tour')) return
+      setTour(false)
+    }
+    const events = ['wheel', 'pointerdown', 'pointermove', 'touchstart', 'keydown']
+    for (const name of events) {
+      shell.addEventListener(name, pause, { passive: true, capture: true })
+    }
+    const timer = window.setInterval(() => {
+      if (document.hidden || dialog.current?.open) return
+      const end = board.scrollHeight - board.clientHeight
+      if (end <= 0) return
+      const now = performance.now()
+      if (now < holdUntil) return
+      if (board.scrollTop >= end - 1) {
+        if (!holdUntil) {
+          holdUntil = now + 2500
+          return
+        }
+        board.scrollTop = 0
+        setActiveSection('cards')
+        holdUntil = now + 1800
+      } else {
+        holdUntil = 0
+        board.scrollTop += 1
+      }
+    }, 40)
+    return () => {
+      window.clearInterval(timer)
+      for (const name of events) {
+        shell.removeEventListener(name, pause, true)
+      }
+    }
+  }, [wall, tour])
+
   const logs = (model?: string, username?: string, channel?: number) => (
     <Link
       to='/usage-logs/$section'
@@ -345,10 +418,19 @@ export function AdminOverviewDashboard() {
     const logs = channelLogs.get(c.Id)
     const fresh =
       c.BalanceUpdatedTime > 0 &&
-      Date.now() / 1000 - c.BalanceUpdatedTime < 86400
+      (c.Manual || Date.now() / 1000 - c.BalanceUpdatedTime < 86400)
     let status: string | null = null
     if (c.Status !== 1) {
       status = l('已停用', 'Disabled')
+    } else if (c.Risk) {
+      const reasons = []
+      if (c.Risk === 'paused') reasons.push(t('Paused'))
+      if (c.Risk === 'low') reasons.push(t('Low balance'))
+      if (c.Risk === 'cooling') reasons.push(c.RateLimited ? t('Upstream rate limit') : t('Repeated upstream failures'))
+      if (c.SyncFailed || c.Risk === 'sync') reasons.push(t('Balance sync failed'))
+      if (c.BelowCost || c.Risk === 'loss') reasons.push(t('Negative margin'))
+      if (c.Pending) reasons.push(t('Pending purchase costs: {{count}}', { count: c.Pending }))
+      status = reasons.join(' · ')
     } else if (!fresh) {
       status = l('余额待更新', 'Balance stale')
     } else if (c.Balance <= 0) {
@@ -373,6 +455,9 @@ export function AdminOverviewDashboard() {
       : null
   const cover = balance != null && expected ? balance / expected : null
   const alerts: ReactNode[] = []
+  if (f && !channels.some(c => c.Status === 1 && !['paused','cooling'].includes(c.Risk || ''))) {
+    alerts.push(<span key="no-channel">{t('No available upstream channels')}</span>)
+  }
   for (const m of models) {
     if (m.profit != null && m.profit < 0) {
       alerts.push(
@@ -383,7 +468,7 @@ export function AdminOverviewDashboard() {
     }
   }
   for (const c of channels) {
-    if (c.Status === 3 || (c.Status === 1 && c.status && c.fresh)) {
+    if (c.Status === 3 || (c.Status === 1 && c.status && (c.fresh||c.Risk))) {
       alerts.push(
         <Link key={c.Id} to='/channels' search={{ filter: c.Name }}>
           {c.Name} · {c.status} ↗
@@ -452,7 +537,6 @@ export function AdminOverviewDashboard() {
             </svg>
             Stable API
           </div>
-          {wall && headline}
           <nav aria-label={l('运营中心导航', 'Dashboard navigation')}>
             {['cards', 'models', 'channels', 'alerts'].map((id, i) => (
               <button
@@ -460,10 +544,23 @@ export function AdminOverviewDashboard() {
                 key={id}
                 aria-current={activeSection === id ? 'location' : undefined}
                 onClick={() => {
+                  setTour(false)
+                  if (id === 'cards') {
+                    goToTop()
+                    return
+                  }
+                  const board = viewport.current
+                  const target = board?.querySelector('#' + id)
+                  if (!board || !target) return
                   setActiveSection(id)
-                  const board = root.current
-                  const target = id === 'cards' ? board?.querySelector('main') : board?.querySelector('#' + id)
-                  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  // Only move the dashboard viewport, never the admin layout.
+                  const offset = target.getBoundingClientRect().top - board.getBoundingClientRect().top
+                  board.scrollTo({
+                    top: Math.max(0, board.scrollTop + offset - 16),
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                      ? 'auto'
+                      : 'smooth',
+                  })
                 }}
               >
                 {
@@ -491,6 +588,16 @@ export function AdminOverviewDashboard() {
             <option value='mist'>{l('云雾白', 'Mist white')}</option>
             <option value='indigo'>{l('暮光蓝紫', 'Twilight')}</option>
           </select>
+          {wall && (
+            <button
+              type='button'
+              className='tour'
+              aria-pressed={tour}
+              onClick={() => setTour(!tour)}
+            >
+              {tour ? l('暂停巡览', 'Pause tour') : l('自动巡览', 'Auto tour')}
+            </button>
+          )}
           <button
             type='button'
             className='primary'
@@ -507,10 +614,11 @@ export function AdminOverviewDashboard() {
           </button>
         </header>
       </aside>
+      <div className='ops-viewport' ref={viewport} role='region' aria-label={title} tabIndex={0}>
       <main>
         <div className='row title'>
           <small id='date'>{today} · UTC+8</small>
-          {!wall && headline}
+          {headline}
           <div className='flex'>
             <div className='tabs' id='ranges'>
               {periods.map((s, i) => (
@@ -927,7 +1035,7 @@ export function AdminOverviewDashboard() {
                     <Link key={c.Id} to='/channels' search={{ filter: c.Name }}>
                       {c.Name}
                     </Link>,
-                    c.fresh ? money(c.Balance) : '—',
+                    c.fresh ? (c.Manual?'≈ ':'')+money(c.Balance) : '—',
                     money(costs(a, reference)),
                     percent(
                       r?.ErrorsEnabled && a && a.Calls + a.Failures > 0
@@ -953,6 +1061,12 @@ export function AdminOverviewDashboard() {
           )}
         </footer>
       </main>
+      </div>
+      {wall && showTop && (
+        <button type='button' className='back-top' onClick={goToTop}>
+          ↑ {l('返回顶部', 'Back to top')}
+        </button>
+      )}
       <dialog ref={dialog}>
         <div className='row'>
           <h2>

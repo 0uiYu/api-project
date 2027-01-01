@@ -236,6 +236,12 @@ type OpsChannel struct {
 	Status             int
 	Balance            float64
 	BalanceUpdatedTime int64
+	Manual             bool   `gorm:"-"`
+	Risk               string `gorm:"-"`
+	Pending            int64  `gorm:"-"`
+	RateLimited        bool   `gorm:"-"`
+	BelowCost          bool   `gorm:"-"`
+	SyncFailed         bool   `gorm:"-"`
 	ResponseTime       int
 	TestTime           int64
 }
@@ -252,6 +258,59 @@ func OperationsFunds(ctx context.Context, now int64) (*FundingReport, error) {
 	db := DB.WithContext(ctx)
 	if err := db.Model(&Channel{}).Select("id,name,status,balance,balance_updated_time,response_time,test_time").Order("id").Scan(&r.Channels).Error; err != nil {
 		return nil, err
+	}
+	if BusinessActive() {
+		var configs []ChannelBusiness
+		if err := db.Find(&configs).Error; err != nil {
+			return nil, err
+		}
+		byID := map[int]ChannelBusiness{}
+		for _, b := range configs {
+			byID[b.ChannelID] = b
+		}
+		var totals []struct {
+			ChannelID int
+			Missing   int64
+			Loss      int64
+		}
+		if err := db.Model(&UpstreamRequestAttempt{}).Where("created >= ? AND created < ?", now-86400, now-60).Select("channel_id, sum(case when cost is null or state='disputed' then 1 else 0 end) as missing, sum(case when cost * ? > charge then 1 else 0 end) as loss", common.QuotaPerUnit).Group("channel_id").Scan(&totals).Error; err != nil {
+			return nil, err
+		}
+		for i := range r.Channels {
+			ch := &r.Channels[i]
+			b := byID[ch.Id]
+			cfg, _ := b.Settings()
+			for _, t := range totals {
+				if t.ChannelID == ch.Id {
+					ch.Pending = t.Missing
+					if t.Loss > 0 {
+						ch.BelowCost = true
+						ch.Risk = "loss"
+					} else if t.Missing > 0 {
+						ch.Risk = "cost"
+					}
+					break
+				}
+			}
+			if cfg.Monitor != "" {
+				ch.Manual = cfg.Monitor == "manual"
+				ch.Balance = b.Amount
+				ch.BalanceUpdatedTime = b.Checked
+				if b.Checked > 0 && b.Amount <= cfg.Warning {
+					ch.Risk = "low"
+				}
+				if b.Failures >= cfg.SyncFailures {
+					ch.SyncFailed = true
+					ch.Risk = "sync"
+				}
+			}
+			if b.CoolUntil > now {
+				ch.RateLimited = b.LastFault == 429
+				ch.Risk = "cooling"
+			} else if b.Paused {
+				ch.Risk = "paused"
+			}
+		}
 	}
 	if err := db.Model(&User{}).Where("quota>0").Select("coalesce(sum(quota),0)").Row().Scan(&r.Outstanding); err != nil {
 		return nil, err
