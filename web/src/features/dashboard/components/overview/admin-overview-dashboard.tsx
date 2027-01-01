@@ -168,6 +168,18 @@ export function AdminOverviewDashboard() {
   const [sort, setSort] = useState(0)
   const [ascending, setAscending] = useState(false)
   const [activeSection, setActiveSection] = useState('cards')
+  const [tour, setTour] = useState(false)
+  const [showTop, setShowTop] = useState(false)
+  const goToTop = () => {
+    setTour(false)
+    setActiveSection('cards')
+    root.current?.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth',
+    })
+  }
   const [refreshing, setRefreshing] = useState(false)
   const [refreshStatus, setRefreshStatus] = useState('')
   const [attention, setAttention] = useState(false)
@@ -261,10 +273,66 @@ export function AdminOverviewDashboard() {
     dialog.current?.showModal()
   }
   useEffect(() => {
-    const sync = () => setWall(document.fullscreenElement === root.current)
+    const sync = () => {
+      const fullscreen = document.fullscreenElement === root.current
+      setWall(fullscreen)
+      setTour(false)
+      if (fullscreen) {
+        root.current?.scrollTo({ top: 0 })
+        setActiveSection('cards')
+      }
+    }
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
+  useEffect(() => {
+    const board = root.current
+    if (!wall || !board) return
+    const update = () => setShowTop(board.scrollTop > 160)
+    update()
+    board.addEventListener('scroll', update, { passive: true })
+    return () => board.removeEventListener('scroll', update)
+  }, [wall])
+
+  useEffect(() => {
+    const board = root.current
+    if (!wall || !tour || !board) return
+    let holdUntil = 0
+    const pause = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.tour')) return
+      setTour(false)
+    }
+    const events = ['wheel', 'pointerdown', 'pointermove', 'touchstart', 'keydown']
+    for (const name of events) {
+      board.addEventListener(name, pause, { passive: true, capture: true })
+    }
+    const timer = window.setInterval(() => {
+      if (document.hidden || dialog.current?.open) return
+      const end = board.scrollHeight - board.clientHeight
+      if (end <= 0) return
+      const now = performance.now()
+      if (now < holdUntil) return
+      if (board.scrollTop >= end - 1) {
+        if (!holdUntil) {
+          holdUntil = now + 2500
+          return
+        }
+        board.scrollTop = 0
+        setActiveSection('cards')
+        holdUntil = now + 1800
+      } else {
+        holdUntil = 0
+        board.scrollTop += 1
+      }
+    }, 40)
+    return () => {
+      window.clearInterval(timer)
+      for (const name of events) {
+        board.removeEventListener(name, pause, true)
+      }
+    }
+  }, [wall, tour])
+
   const logs = (model?: string, username?: string, channel?: number) => (
     <Link
       to='/usage-logs/$section'
@@ -452,7 +520,6 @@ export function AdminOverviewDashboard() {
             </svg>
             Stable API
           </div>
-          {wall && headline}
           <nav aria-label={l('运营中心导航', 'Dashboard navigation')}>
             {['cards', 'models', 'channels', 'alerts'].map((id, i) => (
               <button
@@ -460,9 +527,14 @@ export function AdminOverviewDashboard() {
                 key={id}
                 aria-current={activeSection === id ? 'location' : undefined}
                 onClick={() => {
+                  setTour(false)
+                  if (id === 'cards') {
+                    goToTop()
+                    return
+                  }
                   setActiveSection(id)
                   const board = root.current
-                  const target = id === 'cards' ? board?.querySelector('main') : board?.querySelector('#' + id)
+                  const target = board?.querySelector('#' + id)
                   target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 }}
               >
@@ -491,6 +563,16 @@ export function AdminOverviewDashboard() {
             <option value='mist'>{l('云雾白', 'Mist white')}</option>
             <option value='indigo'>{l('暮光蓝紫', 'Twilight')}</option>
           </select>
+          {wall && (
+            <button
+              type='button'
+              className='tour'
+              aria-pressed={tour}
+              onClick={() => setTour(!tour)}
+            >
+              {tour ? l('暂停巡览', 'Pause tour') : l('自动巡览', 'Auto tour')}
+            </button>
+          )}
           <button
             type='button'
             className='primary'
@@ -510,7 +592,7 @@ export function AdminOverviewDashboard() {
       <main>
         <div className='row title'>
           <small id='date'>{today} · UTC+8</small>
-          {!wall && headline}
+          {headline}
           <div className='flex'>
             <div className='tabs' id='ranges'>
               {periods.map((s, i) => (
@@ -953,6 +1035,11 @@ export function AdminOverviewDashboard() {
           )}
         </footer>
       </main>
+      {wall && showTop && (
+        <button type='button' className='back-top' onClick={goToTop}>
+          ↑ {l('返回顶部', 'Back to top')}
+        </button>
+      )}
       <dialog ref={dialog}>
         <div className='row'>
           <h2>
