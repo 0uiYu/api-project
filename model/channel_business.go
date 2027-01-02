@@ -124,8 +124,11 @@ type BusinessConfig struct {
 
 var businessReady atomic.Bool
 
-func EnableChannelBusiness() { businessReady.Store(true) }
-func BusinessActive() bool   { return businessReady.Load() }
+func EnableChannelBusiness() func() {
+	previous := businessReady.Swap(true)
+	return func() { businessReady.Store(previous) }
+}
+func BusinessActive() bool { return businessReady.Load() }
 func (b ChannelBusiness) Settings() (BusinessConfig, error) {
 	cfg := BusinessConfig{Minutes: 10, Resume: true, Failures: 3, SyncFailures: 3, Cooldown: 60}
 	if b.Config != "" {

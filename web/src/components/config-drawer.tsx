@@ -101,9 +101,8 @@ export function ConfigDrawer() {
           <Button
             variant='destructive'
             onClick={handleReset}
-            aria-label={t('Reset all settings to default values')}
           >
-            {t('Reset')}
+            {t('Restore default appearance')}
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -211,7 +210,7 @@ function ThemeConfig() {
         aria-describedby='theme-description'
       >
         {[
-          { value: 'system', label: t('System'), icon: IconThemeSystem },
+          { value: 'system', label: t('Follow system'), icon: IconThemeSystem },
           { value: 'light', label: t('Light'), icon: IconThemeLight },
           { value: 'dark', label: t('Dark'), icon: IconThemeDark },
         ].map((item) => (
@@ -230,11 +229,23 @@ function PresetConfig() {
   const { defaults, customization, setPreset } = useThemeCustomization()
   return (
     <div>
-      <SectionTitle
-        title={t('Color preset')}
-        showReset={customization.preset !== defaults.preset}
-        onReset={() => setPreset(defaults.preset)}
-      />
+      <div className='mb-2 flex items-center justify-between gap-2'>
+        <SectionTitle title={t('Color preset')} className='mb-0' />
+        <Button
+          type='button'
+          size='sm'
+          variant='ghost'
+          className='text-primary h-7 gap-1.5 rounded-lg px-2 text-xs'
+          disabled={customization.preset === defaults.preset}
+          onClick={() => setPreset(defaults.preset)}
+        >
+          <RotateCcw className='size-3.5' aria-hidden='true' />
+          {t('Restore default colors')}
+        </Button>
+      </div>
+      <p className='text-muted-foreground mb-3 text-xs'>
+        {t('Following the system changes light and dark mode only.')}
+      </p>
       <Radio
         value={customization.preset}
         onValueChange={(v) => setPreset(v as ThemePreset)}

@@ -560,6 +560,12 @@ func TestResponsesWebSocketReusesConnectionAndSettlesEachRequest(t *testing.T) {
 		}
 	})
 	client, user, token := fixture.client, fixture.user, fixture.token
+	t.Cleanup(model.EnableChannelBusiness())
+	require.NoError(t, model.DB.AutoMigrate(&model.ChannelBusiness{}, &model.UpstreamRequestAttempt{}, &model.BalanceChange{}))
+	cfg, err := (model.ChannelBusiness{}).Settings()
+	require.NoError(t, err)
+	cfg.Rules = []model.CostRule{{Mode: "call", Fixed: common.GetPointer(0.001), Currency: "USD"}}
+	require.NoError(t, model.SaveBusiness(fixture.channel, cfg, 0, nil, false))
 
 	for index, payload := range []string{
 		`{"type":"response.create","model":"ws-billing","input":"first","service_tier":"default"}`,
@@ -608,6 +614,12 @@ func TestResponsesWebSocketReusesConnectionAndSettlesEachRequest(t *testing.T) {
 	require.NoError(t, model.LOG_DB.Where("type = ?", model.LogTypeConsume).Order("id").Find(&logs).Error)
 	require.Len(t, logs, 2)
 	for index, expectedQuota := range []int{1000, 2000} {
+		var purchase model.UpstreamRequestAttempt
+		require.NoError(t, model.DB.Where("request_id = ?", logs[index].RequestId).First(&purchase).Error)
+		assert.Equal(t, expectedQuota, purchase.Charge)
+		require.NotNil(t, purchase.Cost)
+		assert.Equal(t, 0.001, *purchase.Cost)
+		assert.Equal(t, fmt.Sprintf("resp_%d", index+1), purchase.ProviderID)
 		assert.Equal(t, expectedQuota, logs[index].Quota)
 		assert.Equal(t, fmt.Sprintf("responses-ws-billing-ws-%d", index), logs[index].RequestId)
 		assert.Equal(t, 1000, logs[index].PromptTokens)
@@ -1009,10 +1021,21 @@ func TestResponsesHTTPHealthCountsFinalResult(t *testing.T) {
 		{"business rejection", "context_length_exceeded", 400, 1, false, true},
 		{"credentials rejected as 400", "invalid_api_key", 400, 1, false, false},
 		{"retry succeeds", "server_error", 500, 2, true, false},
+		{"invalid upstream credential", "invalid_api_key", 401, 2, true, false},
+		{"upstream rate limit", "rate_limit_exceeded", 429, 2, true, false},
+		{"gateway timeout is ambiguous", "gateway_timeout", 504, 1, false, false},
+		{"bad gateway", "bad_gateway", 502, 2, true, false},
+		{"unavailable", "unavailable", 503, 2, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newResponsesWSBillingTest(t, `tier("request", fixed(0.002))`, func(*websocket.Conn, *http.Request) {})
 			oldRetries := common.RetryTimes
+			t.Cleanup(model.EnableChannelBusiness())
+			require.NoError(t, model.DB.AutoMigrate(&model.ChannelBusiness{}, &model.UpstreamRequestAttempt{}, &model.BalanceChange{}))
+			cfg, err := (model.ChannelBusiness{}).Settings()
+			require.NoError(t, err)
+			cfg.Rules = []model.CostRule{{Mode: "call", Currency: "USD", Fixed: common.GetPointer(0.0005)}}
+			require.NoError(t, model.SaveBusiness(fixture.channel, cfg, 0, nil, false))
 			common.RetryTimes = 1
 			t.Cleanup(func() { common.RetryTimes = oldRetries })
 			var attempts atomic.Int64
@@ -1050,6 +1073,24 @@ func TestResponsesHTTPHealthCountsFinalResult(t *testing.T) {
 			}
 			fixture.closeAndWait(t)
 			assert.Equal(t, int64(tc.attempts), attempts.Load())
+			var trace []model.UpstreamRequestAttempt
+			require.NoError(t, model.DB.Where("request_id=?", "responses-http-billing").Order("attempt").Find(&trace).Error)
+			require.Len(t, trace, tc.attempts)
+			assert.Equal(t, tc.firstStatus, trace[0].Status)
+			assert.Nil(t, trace[0].Cost)
+			if tc.attempts > 1 {
+				assert.NotEqual(t, trace[0].ChannelID, trace[1].ChannelID)
+				assert.Zero(t, trace[0].Charge)
+				assert.Equal(t, 1000, trace[1].Charge)
+				var user model.User
+				require.NoError(t, model.DB.First(&user, fixture.user.Id).Error)
+				assert.Equal(t, 99000, user.Quota)
+			}
+			if tc.firstStatus == 429 {
+				b, err := model.BusinessFor(model.DB, fixture.channel.Id)
+				require.NoError(t, err)
+				assert.Positive(t, b.CoolUntil)
+			}
 			if !tc.success {
 				assert.Equal(t, tc.firstStatus, response.StatusCode)
 			} else {

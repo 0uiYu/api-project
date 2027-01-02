@@ -122,9 +122,19 @@ func TestChannelBusinessMatrix(t *testing.T) {
 			assert.Equal(t, 2.0, *ch.Operations.Today)
 			assert.True(t, ch.Operations.Paused)
 			require.NoError(t, db.Model(receipt).Update("created", common.GetTimestamp()-120).Error)
+			initialCost := 2.0
+			reviewedLog := Log{RequestId: receipt.RequestID, Type: LogTypeConsume, PurchaseUSD: &initialCost}
+			require.NoError(t, db.Create(&reviewedLog).Error)
 			require.NoError(t, ReviewAttempt(42, receipt.ID, 1.5, 7, false))
+			var disputed Log
+			require.NoError(t, db.Where("request_id=?", receipt.RequestID).First(&disputed).Error)
+			require.Nil(t, disputed.PurchaseUSD)
 			require.Error(t, ReviewAttempt(42, receipt.ID, 1.5, 7, false))
 			require.NoError(t, ReviewAttempt(42, receipt.ID, 1.5, 7, true))
+			var confirmed Log
+			require.NoError(t, db.Where("request_id=?", receipt.RequestID).First(&confirmed).Error)
+			require.NotNil(t, confirmed.PurchaseUSD)
+			assert.Equal(t, 1.5, *confirmed.PurchaseUSD)
 			require.Error(t, ReviewAttempt(42, receipt.ID, 1.5, 7, true))
 			b, err = BusinessFor(db, 42)
 			require.NoError(t, err)
@@ -227,7 +237,7 @@ func TestTextSettlementRecoveryAndReplay(t *testing.T) {
 	begin("receipt")
 	require.NoError(t, ReserveTextDelta("receipt", 150))
 	var group sync.WaitGroup
-	results := make(chan error, 8)
+	results := make(chan error, 100)
 	for range cap(results) {
 		group.Go(func() { results <- StageTextSettlement("receipt", 60, "ACTUAL", entry()) })
 	}

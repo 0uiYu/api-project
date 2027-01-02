@@ -410,6 +410,9 @@ func RecoverTextSettlements() error {
 
 func RunTextRecovery() {
 	for {
+		if err := SyncReviewedCosts(); err != nil {
+			common.SysError("purchase log sync: " + err.Error())
+		}
 		if err := RecoverTextSettlements(); err != nil {
 			common.SysError("settlement recovery: " + err.Error())
 		}

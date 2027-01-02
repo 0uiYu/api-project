@@ -248,8 +248,13 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/data/self":                        accessTokenScopeRule("usage:read"),
 
 	// router/api-router.go: /api/admin (tokens, analytics, affiliate)
-	"GET /api/admin/tokens/":                       accessTokenScopeRule("user:read"),
-	"PATCH /api/admin/tokens/:id/status":           accessTokenScopeRule("user:write"),
+	"GET /api/admin/tokens/":             accessTokenScopeRule("user:read"),
+	"PATCH /api/admin/tokens/:id/status": accessTokenScopeRule("user:write"),
+	// Detailed operational reports include balances and infrastructure data.
+	"GET /api/admin/analytics/operations":          accessTokenSessionRule,
+	"GET /api/admin/analytics/funding":             accessTokenSessionRule,
+	"GET /api/admin/analytics/user-growth":         accessTokenSessionRule,
+	"GET /api/admin/analytics/realtime":            accessTokenSessionRule,
 	"GET /api/admin/analytics/usage-summary":       accessTokenScopeRule("log:read"),
 	"GET /api/admin/analytics/operations-overview": accessTokenScopeRule("log:read"),
 	"GET /api/admin/analytics/operations-trend":    accessTokenScopeRule("log:read"),

@@ -59,6 +59,28 @@ func TestChannelOperationsReport(t *testing.T) {
 			assert.Equal(t, 1, response.Data.Summary.Covered)
 			assert.InDelta(t, 0.02, response.Data.Summary.Spend, 1e-9)
 			assert.InDelta(t, 0.02, response.Data.Summary.Retry, 1e-9)
+			logStore, _ := newAuditTestDatabase(t, dialect.name, dsn)
+			previous, enabled := model.LOG_DB, common.LogConsumeEnabled
+			model.LOG_DB, common.LogConsumeEnabled = logStore, true
+			t.Cleanup(func() { model.LOG_DB, common.LogConsumeEnabled = previous, enabled })
+			require.NoError(t, db.AutoMigrate(&model.TextSettlement{}))
+			var pending model.UpstreamRequestAttempt
+			require.NoError(t, db.Where("request_id=?", "other").First(&pending).Error)
+			require.NoError(t, db.Model(&pending).Update("created", now-120).Error)
+			require.NoError(t, model.ReviewAttempt(1, pending.ID, 0.04, 7, false))
+			// Simulate an unavailable log store followed by recovery.
+			require.Error(t, model.SyncReviewedCosts())
+			require.Error(t, model.ReviewAttempt(1, pending.ID, 0.04, 7, false))
+			require.NoError(t, logStore.AutoMigrate(&model.Log{}))
+			require.NoError(t, logStore.Create(&model.Log{RequestId: "other", Type: model.LogTypeConsume}).Error)
+			require.NoError(t, db.Model(&pending).Update("log_sync_due", now).Error)
+			for range 2 {
+				require.NoError(t, model.SyncReviewedCosts())
+			}
+			var entry model.Log
+			require.NoError(t, logStore.Where("request_id=?", "other").First(&entry).Error)
+			require.NotNil(t, entry.PurchaseUSD)
+			assert.InDelta(t, 0.04, *entry.PurchaseUSD, 1e-9)
 		})
 	}
 }
